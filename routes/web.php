@@ -1,40 +1,37 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\RelatorioController; // <--- Adicione esta linha
 use App\Http\Controllers\AgenteController;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\TimelineController;
-use App\Http\Controllers\MedicaoController;
+use App\Http\Controllers\AuthController; // <--- Adicione esta linha
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ChecklistItemController;
+use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\ConcedenteController;
 use App\Http\Controllers\ContaBancariaController;
 use App\Http\Controllers\ContratoAditivoController;
 use App\Http\Controllers\ContratoController;
-use App\Http\Controllers\ContratoMedicaoController;
 use App\Http\Controllers\ConvenioAditivoController;
-use App\Http\Controllers\PagamentoMedicaoController;
-
 use App\Http\Controllers\ConvenioController;
 use App\Http\Controllers\ConvenioCronogramaController;
 use App\Http\Controllers\ConvenioFinanceiroController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandaController;
 use App\Http\Controllers\FonteRecursoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LicitacaoController;
 use App\Http\Controllers\LicitacaoParticipanteController;
+use App\Http\Controllers\MedicaoController;
 use App\Http\Controllers\MunicipioController;
 use App\Http\Controllers\ObrasController;
 use App\Http\Controllers\OcupacaoController;
+use App\Http\Controllers\PagamentoMedicaoController;
 use App\Http\Controllers\ProjetoArquivoController;
 use App\Http\Controllers\ProjetoController;
-use App\Http\Controllers\ProjetoFotoController;
-use App\Http\Controllers\ProjetoResponsavelController;
+use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\SecretariaController;
+use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TipoResponsabilidadeController;
 use App\Http\Controllers\UserController;
-use App\Models\ContratoMedicao;
+use Illuminate\Support\Facades\Route;
 
 // Login
 Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -62,7 +59,8 @@ Route::middleware(['auth', 'check.municipio'])->group(function () {
     Route::post('contratos/upload-arquivo', [ContratoController::class, 'uploadArquivo'])->name('contratos.upload_arquivo');
     Route::delete('contratos/delete-arquivo/{id}', [ContratoController::class, 'deleteArquivo'])->name('contratos.delete_arquivo');
     Route::post('/obras/arquivo-upload', [ObrasController::class, 'uploadTradicional'])->name('obras.upload_tradicional');
-    Route::post('/convenios/arquivo-upload', [ConvenioController::class, 'uploadArquivo'])->name('convenios.upload_arquivo');    Route::delete('/obras/arquivo/{id}', [ObrasController::class, 'deleteArquivo'])->name('obras.delete_arquivo');
+    Route::post('/convenios/arquivo-upload', [ConvenioController::class, 'uploadArquivo'])->name('convenios.upload_arquivo');
+    Route::delete('/obras/arquivo/{id}', [ObrasController::class, 'deleteArquivo'])->name('obras.delete_arquivo');
     Route::delete('/convenios/arquivo/{id}', [ConvenioController::class, 'deleteArquivo'])->name('convenios.delete_arquivo');
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::get('aditivos/{aditivo}/detalhes', [ContratoAditivoController::class, 'show'])->name('contratos.aditivos.show');
@@ -91,7 +89,7 @@ Route::middleware(['auth', 'check.municipio'])->group(function () {
     Route::post('obras/{obra}/iniciar-projeto', [ObrasController::class, 'iniciarProjeto'])->name('obras.iniciarProjeto');
 
     // Demandas
-Route::resource('demandas', DemandaController::class);
+    Route::resource('demandas', DemandaController::class);
 
     // Checklists vinculados à demanda
     Route::post('/demandas/{demanda}/checklists', [ChecklistController::class, 'store'])->name('checklists.store');
@@ -109,31 +107,31 @@ Route::resource('demandas', DemandaController::class);
     // Arquivos do Contrato
     Route::post('/contratos/arquivo/upload', [ContratoController::class, 'uploadArquivo'])->name('contratos.uploadArquivo');
     Route::delete('/contratos/arquivo/{id}', [ContratoController::class, 'deleteArquivo'])->name('contratos.deleteArquivo');
-    Route::prefix('contratos/{contrato}')->name('contratos.')->group(function(){
-        Route::get('aditivos', [ContratoAditivoController::class,'index'])->name('aditivos.index');
-        Route::get('aditivos/create', [ContratoAditivoController::class,'create'])->name('aditivos.create');
-        Route::post('aditivos', [ContratoAditivoController::class,'store'])->name('aditivos.store');
+    Route::prefix('contratos/{contrato}')->name('contratos.')->group(function () {
+        Route::get('aditivos', [ContratoAditivoController::class, 'index'])->name('aditivos.index');
+        Route::get('aditivos/create', [ContratoAditivoController::class, 'create'])->name('aditivos.create');
+        Route::post('aditivos', [ContratoAditivoController::class, 'store'])->name('aditivos.store');
     });
-    Route::get('aditivos/{aditivo}/edit', [ContratoAditivoController::class,'edit'])->name('contratos.aditivos.edit');
-    Route::put('aditivos/{aditivo}', [ContratoAditivoController::class,'update'])->name('contratos.aditivos.update');
-    Route::delete('aditivos/{aditivo}', [ContratoAditivoController::class,'destroy'])->name('contratos.aditivos.destroy');
+    Route::get('aditivos/{aditivo}/edit', [ContratoAditivoController::class, 'edit'])->name('contratos.aditivos.edit');
+    Route::put('aditivos/{aditivo}', [ContratoAditivoController::class, 'update'])->name('contratos.aditivos.update');
+    Route::delete('aditivos/{aditivo}', [ContratoAditivoController::class, 'destroy'])->name('contratos.aditivos.destroy');
 
-// Mude de download_massa para downloadMassa
+    // Mude de download_massa para downloadMassa
     Route::post('arquivos/download-massa', [ProjetoArquivoController::class, 'downloadMassa'])
         ->name('arquivos.downloadMassa');
-// ASSINAR CONTRATO (nome: contratos.assinar)
-Route::get('contratos/{contrato}/assinar', [ContratoController::class, 'assinar'])
-    ->name('contratos.assinar');
+    // ASSINAR CONTRATO (nome: contratos.assinar)
+    Route::get('contratos/{contrato}/assinar', [ContratoController::class, 'assinar'])
+        ->name('contratos.assinar');
     Route::get('arquivos/buscar-objetos', [ProjetoArquivoController::class, 'buscarObjetos'])
         ->name('arquivos.buscar_objetos');
     // ===== Convênios =====
     // Portal / integrações
-    Route::get('/convenios/portal/estadual',        [ConvenioController::class,'portalEstadual'])->name('convenios.portal.estadual');
-    Route::get('/convenios/portal/estadual/fetch',  [ConvenioController::class,'portalEstadualFetch'])->name('convenios.portal.estadual.fetch');
+    Route::get('/convenios/portal/estadual', [ConvenioController::class, 'portalEstadual'])->name('convenios.portal.estadual');
+    Route::get('/convenios/portal/estadual/fetch', [ConvenioController::class, 'portalEstadualFetch'])->name('convenios.portal.estadual.fetch');
 
-    Route::get('/convenios/portal/processo',        [ConvenioController::class, 'portalProcForm'])->name('convenios.portal.processo');
-    Route::get('/convenios/portal/processo/fetch',  [ConvenioController::class, 'portalProcFetch'])->name('convenios.portal.processo.fetch');
-    Route::post('/convenios/portal/import',         [ConvenioController::class, 'portalImport'])->name('convenios.portal.import');
+    Route::get('/convenios/portal/processo', [ConvenioController::class, 'portalProcForm'])->name('convenios.portal.processo');
+    Route::get('/convenios/portal/processo/fetch', [ConvenioController::class, 'portalProcFetch'])->name('convenios.portal.processo.fetch');
+    Route::post('/convenios/portal/import', [ConvenioController::class, 'portalImport'])->name('convenios.portal.import');
 
     // Resource principal dos convênios
     Route::resource('convenios', ConvenioController::class);
@@ -147,123 +145,126 @@ Route::get('contratos/{contrato}/assinar', [ContratoController::class, 'assinar'
             Route::resource('financeiro', ConvenioFinanceiroController::class)->except(['show']);
 
             // Aditivos: convenios.aditivos.*
-            Route::get('aditivos',                [ConvenioAditivoController::class, 'index'])->name('aditivos.index');
-            Route::get('aditivos/create',         [ConvenioAditivoController::class, 'create'])->name('aditivos.create');
-            Route::post('aditivos',               [ConvenioAditivoController::class, 'store'])->name('aditivos.store');
+            Route::get('aditivos', [ConvenioAditivoController::class, 'index'])->name('aditivos.index');
+            Route::get('aditivos/create', [ConvenioAditivoController::class, 'create'])->name('aditivos.create');
+            Route::post('aditivos', [ConvenioAditivoController::class, 'store'])->name('aditivos.store');
             Route::get('aditivos/{aditivo}/edit', [ConvenioAditivoController::class, 'edit'])->name('aditivos.edit');
-            Route::put('aditivos/{aditivo}',      [ConvenioAditivoController::class, 'update'])->name('aditivos.update');
-            Route::delete('aditivos/{aditivo}',   [ConvenioAditivoController::class, 'destroy'])->name('aditivos.destroy');
+            Route::put('aditivos/{aditivo}', [ConvenioAditivoController::class, 'update'])->name('aditivos.update');
+            Route::delete('aditivos/{aditivo}', [ConvenioAditivoController::class, 'destroy'])->name('aditivos.destroy');
             Route::resource('contas', ContaBancariaController::class)->shallow();
 
-                  Route::patch('cronograma/{cronograma}/executar',
-            [ConvenioCronogramaController::class, 'executar']
-        )->name('cronograma.executar');
+            Route::patch('cronograma/{cronograma}/executar',
+                [ConvenioCronogramaController::class, 'executar']
+            )->name('cronograma.executar');
             Route::resource('cronograma', ConvenioCronogramaController::class)->except(['show']);
         });
-Route::resource('tipos-responsabilidade', TipoResponsabilidadeController::class)
-    ->parameters(['tipos-responsabilidade' => 'tipo'])
-    ->names('tipos-responsabilidade');
+    Route::resource('tipos-responsabilidade', TipoResponsabilidadeController::class)
+        ->parameters(['tipos-responsabilidade' => 'tipo'])
+        ->names('tipos-responsabilidade');
     // Concedentes
     Route::resource('concedentes', ConcedenteController::class);
 
-Route::resource('arquivos', ProjetoArquivoController::class)->except(['show']);
+    Route::resource('arquivos', ProjetoArquivoController::class)->except(['show']);
 
-Route::get('arquivos/relatorio',
-    [ProjetoArquivoController::class, 'relatorio']
-)->name('arquivos.relatorio');
+    Route::get('arquivos/relatorio',
+        [ProjetoArquivoController::class, 'relatorio']
+    )->name('arquivos.relatorio');
 
-Route::get('arquivos/relatorio-pdf',
-    [ProjetoArquivoController::class, 'relatorioArquivosPdf']
-)->name('arquivos.relatorio.pdf');
+    Route::get('arquivos/relatorio-pdf',
+        [ProjetoArquivoController::class, 'relatorioArquivosPdf']
+    )->name('arquivos.relatorio.pdf');
     Route::get('licitacoes/relatorio', [LicitacaoController::class, 'relatorio'])->name('licitacoes.relatorio');
 
     Route::resource('licitacoes', LicitacaoController::class)->parameters([
-        'licitacoes' => 'licitacao'
-    ]);Route::get('/projetos/{projeto}/relatorio', [ProjetoController::class, 'relatorio'])
-    ->name('projetos.relatorio');
+        'licitacoes' => 'licitacao',
+    ]);
+    Route::get('/projetos/{projeto}/relatorio', [ProjetoController::class, 'relatorio'])
+        ->name('projetos.relatorio');
 
     Route::post('/licitacoes/upload', [LicitacaoController::class, 'uploadLicitacao'])->name('licitacoes.upload');
-// (opcional) exportar PDF
-Route::get('/projetos/{projeto}/relatorio.pdf', [ProjetoController::class, 'relatorioPdf'])
-    ->name('projetos.relatorio.pdf');
+    // (opcional) exportar PDF
+    Route::get('/projetos/{projeto}/relatorio.pdf', [ProjetoController::class, 'relatorioPdf'])
+        ->name('projetos.relatorio.pdf');
 
-Route::prefix('licitacoes/{licitacao}')
-    ->name('licitacoes.')
-    ->group(function () {
+    Route::prefix('licitacoes/{licitacao}')
+        ->name('licitacoes.')
+        ->group(function () {
 
-         Route::post('gerar-contrato', [ContratoController::class, 'gerarDaLicitacao'])
-            ->name('gerarContrato'); // nome final: licitacoes.gerarContrato
-        Route::get('participantes', [LicitacaoParticipanteController::class, 'index'])
-            ->name('participantes.index');
+            Route::post('gerar-contrato', [ContratoController::class, 'gerarDaLicitacao'])
+                ->name('gerarContrato'); // nome final: licitacoes.gerarContrato
+            Route::get('participantes', [LicitacaoParticipanteController::class, 'index'])
+                ->name('participantes.index');
 
-        Route::get('participantes/create', [LicitacaoParticipanteController::class, 'create'])
-            ->name('participantes.create');
+            Route::get('participantes/create', [LicitacaoParticipanteController::class, 'create'])
+                ->name('participantes.create');
 
-        Route::post('participantes', [LicitacaoParticipanteController::class, 'store'])
-            ->name('participantes.store');
+            Route::post('participantes', [LicitacaoParticipanteController::class, 'store'])
+                ->name('participantes.store');
 
-        Route::get('participantes/{participante}/edit', [LicitacaoParticipanteController::class, 'edit'])
-            ->name('participantes.edit');
+            Route::get('participantes/{participante}/edit', [LicitacaoParticipanteController::class, 'edit'])
+                ->name('participantes.edit');
 
-        Route::put('participantes/{participante}', [LicitacaoParticipanteController::class, 'update'])
-            ->name('participantes.update');
+            Route::put('participantes/{participante}', [LicitacaoParticipanteController::class, 'update'])
+                ->name('participantes.update');
 
-        Route::delete('participantes/{participante}', [LicitacaoParticipanteController::class, 'destroy'])
-            ->name('participantes.destroy');
+            Route::delete('participantes/{participante}', [LicitacaoParticipanteController::class, 'destroy'])
+                ->name('participantes.destroy');
 
-        Route::post('participantes/{participante}/vencedora', [LicitacaoParticipanteController::class, 'definirVencedora'])
-            ->name('participantes.vencedora');
+            Route::post('participantes/{participante}/vencedora', [LicitacaoParticipanteController::class, 'definirVencedora'])
+                ->name('participantes.vencedora');
 
-
-    });
-Route::post('/projetos/executar', [ProjetoController::class, 'executar'])
-    ->name('projetos.executar');
+        });
+    Route::post('/projetos/executar', [ProjetoController::class, 'executar'])
+        ->name('projetos.executar');
 
     Route::prefix('municipios')->name('municipios.')->group(function () {
-    Route::get('/', [MunicipioController::class, 'index'])->name('index');
-    Route::get('/create', [MunicipioController::class, 'create'])->name('create');
-    Route::post('/', [MunicipioController::class, 'store'])->name('store');
-    Route::get('/{municipio}/edit', [MunicipioController::class, 'edit'])->name('edit');
-    Route::put('/{municipio}', [MunicipioController::class, 'update'])->name('update');
-    Route::delete('/{municipio}', [MunicipioController::class, 'destroy'])->name('destroy');
-});
+        Route::get('/', [MunicipioController::class, 'index'])->name('index');
+        Route::get('/create', [MunicipioController::class, 'create'])->name('create');
+        Route::post('/', [MunicipioController::class, 'store'])->name('store');
+        Route::get('/{municipio}/edit', [MunicipioController::class, 'edit'])->name('edit');
+        Route::put('/{municipio}', [MunicipioController::class, 'update'])->name('update');
+        Route::delete('/{municipio}', [MunicipioController::class, 'destroy'])->name('destroy');
+    });
 
     Route::prefix('relatorios')->group(function () {
         // Tela principal onde o usuário escolhe o que quer no relatório
         Route::get('/', [RelatorioController::class, 'index'])->name('relatorios.index');
-        Route::get('/relatorios/obra/{id}/individual', [RelatorioController::class, 'fichaIndividual'])->name('relatorios.obra.individual');
+        Route::get('/obra/{id}/individual', [RelatorioController::class, 'fichaIndividual'])->name('relatorios.obra.individual');
         // Relatório Geral de Obras (Visualização e Excel no mesmo método via 'acao')
         // Rota para o Dossiê Individual do Convênio
-        Route::get('/relatorios/convenio/{id}/individual', [App\Http\Controllers\RelatorioController::class, 'fichaIndividualConvenio'])
+        Route::get('/convenio/{id}/individual', [App\Http\Controllers\RelatorioController::class, 'fichaIndividualConvenio'])
             ->name('relatorios.convenio.individual');
         Route::match(['get', 'post'], '/geral-obras', [RelatorioController::class, 'relatorioGeral'])->name('relatorios.geral');
+        Route::get('/geral-obras/pdf', [RelatorioController::class, 'relatorioGeralPdf'])->name('relatorios.geral.pdf');
         Route::match(['get', 'post'], '/demandas', [RelatorioController::class, 'relatorioDemandas'])->name('relatorios.demandas');
+        Route::get('/demanda/{id}/individual', [RelatorioController::class, 'fichaIndividualDemanda'])->name('relatorios.demanda.individual');
         // NOVO: Relatório de Convênios (Visualização e Excel)
         Route::match(['get', 'post'], '/agentes', [RelatorioController::class, 'relatorioAgentes'])->name('relatorios.agentes');
+        Route::get('/agente/{id}/individual', [RelatorioController::class, 'fichaIndividualAgente'])->name('relatorios.agente.individual');
         Route::match(['get', 'post'], '/medicoes', [RelatorioController::class, 'relatorioMedicoes'])->name('relatorios.medicoes');
         Route::match(['get', 'post'], '/convenios', [RelatorioController::class, 'relatorioConvenios'])->name('relatorios.convenios');
+        Route::get('/convenios/pdf', [RelatorioController::class, 'relatorioConveniosPdf'])->name('relatorios.convenios.pdf');
 
         Route::match(['get', 'post'], '/contratos', [RelatorioController::class, 'relatorioContratos'])->name('relatorios.contratos');
 
-        Route::get('/relatorios/medicao-individual/{id}', [App\Http\Controllers\RelatorioController::class, 'fichaIndividualMedicao'])
+        Route::get('/medicao-individual/{id}', [App\Http\Controllers\RelatorioController::class, 'fichaIndividualMedicao'])
             ->name('relatorios.medicao.individual');
         Route::get('/contrato-individual/{id}', [RelatorioController::class, 'fichaIndividualContrato'])->name('relatorios.contrato.individual');
         Route::match(['get', 'post'], '/licitacoes', [RelatorioController::class, 'relatorioLicitacoes'])->name('relatorios.licitacoes');
-        // Rota específica para o Excel (opcional, se preferir separar da visualização)
-        Route::post('/exportar-excel', [RelatorioController::class, 'exportarExcel'])->name('relatorios.excel');
+        Route::get('/licitacao/{id}/individual', [RelatorioController::class, 'fichaIndividualLicitacao'])->name('relatorios.licitacao.individual');
     });
     Route::get('convenios/relatorio', [ConvenioController::class, 'relatorio'])->name('convenios.relatorio');
-Route::get('convenios/relatorio/geral', [\App\Http\Controllers\ConvenioController::class, 'geral'])
-    ->name('convenios.relatorios.geral');
+    Route::get('convenios/relatorio/geral', [\App\Http\Controllers\ConvenioController::class, 'geral'])
+        ->name('convenios.relatorios.geral');
     Route::post('/obras/importar-url', [ObrasController::class, 'importarPorUrl'])->name('obras.importar-url');
-Route::get('convenios/relatorio/individual', [\App\Http\Controllers\ConvenioController::class, 'individual'])
-    ->name('convenios.relatorios.individual');
+    Route::get('convenios/relatorio/individual', [\App\Http\Controllers\ConvenioController::class, 'individual'])
+        ->name('convenios.relatorios.individual');
 
-Route::get('convenios/relatorio/individual/{convenio}', [\App\Http\Controllers\ConvenioController::class, 'individualView'])
-    ->name('convenios.relatorios.individual.show');
+    Route::get('convenios/relatorio/individual/{convenio}', [\App\Http\Controllers\ConvenioController::class, 'individualView'])
+        ->name('convenios.relatorios.individual.show');
 
     Route::get('demandas/relatorio/geral', [DemandaController::class, 'relatorioGeral'])
-    ->name('demandas.relatorios.geral');
+        ->name('demandas.relatorios.geral');
 
     Route::resource('secretaria', SecretariaController::class);
 
@@ -274,17 +275,17 @@ Route::get('convenios/relatorio/individual/{convenio}', [\App\Http\Controllers\C
     Route::get('/obras/relatorios/geral', [ObrasController::class, 'geral'])
         ->name('obras.relatorios.geral');
 
-// Relatório individual (seleção ou visualização)
+    // Relatório individual (seleção ou visualização)
     Route::get('/obras/relatorios/individual', [ObrasController::class, 'individual'])
         ->name('obras.relatorios.individual');
     Route::resource('medicoes', \App\Http\Controllers\MedicaoController::class)
-        ->parameters(['medicoes' => 'medicao']);    Route::post('medicoes/{medicao}/upload', [MedicaoController::class, 'upload'])
-        ->name('medicoes.upload');
+        ->parameters(['medicoes' => 'medicao']);
+    Route::post('medicoes/{medicao}/upload', [MedicaoController::class, 'upload'])
+    ->name('medicoes.upload');
 
-// remover arquivo (opcional)
+    // remover arquivo (opcional)
     Route::delete('medicoes/{medicao}/arquivo', [\App\Http\Controllers\MedicaoController::class, 'removerArquivo'])
         ->name('medicoes.arquivo.remover');
-
 
     Route::prefix('medicoes/{medicao}')->group(function () {
         Route::get('pagamentos', [\App\Http\Controllers\PagamentoMedicaoController::class, 'index'])
@@ -332,16 +333,15 @@ Route::get('convenios/relatorio/individual/{convenio}', [\App\Http\Controllers\C
         ->name('obras.licitacoes-disponiveis');
     Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard.index');
 
-// Se decidires usar o carregamento de gráficos via JSON futuramente (como no exemplo anterior)
+    // Se decidires usar o carregamento de gráficos via JSON futuramente (como no exemplo anterior)
     Route::get('/dashboard/data', [DashboardController::class, 'data'])->name('dashboard.data');
     Route::get('/mapa-obras', [\App\Http\Controllers\MapaObrasController::class, 'index'])->name('obras.mapa');
     Route::post('/agentes/ajax', [AgenteController::class, 'storeAjax'])->name('agentes.store.ajax');
     Route::delete('/obras/{obra}/desvincular-licitacao/{licitacao}', [ObrasController::class, 'desvincularLicitacao'])
         ->name('obras.desvincular-licitacao');
-// Rotas para salvar via AJAX de dentro do create da Obra
+    // Rotas para salvar via AJAX de dentro do create da Obra
     Route::post('convenios/store-ajax', [App\Http\Controllers\ConvenioController::class, 'storeAjax'])->name('convenios.store_ajax');
     Route::post('licitacoes/store-ajax', [App\Http\Controllers\LicitacaoController::class, 'storeAjax'])->name('licitacoes.store_ajax');
 }
-
 
 );

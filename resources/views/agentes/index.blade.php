@@ -145,6 +145,9 @@
                                 </td>
                                 <td class="pe-20 text-end">
                                     <div class="d-flex justify-content-end" style="gap: 12px;">
+                                        <a href="{{ route('relatorios.agente.individual', $a->id) }}" title="Relatório individual">
+                                            <i class="material-symbols-outlined fs-18 text-secondary">description</i>
+                                        </a>
                                         <a href="{{ route('agentes.edit', $a) }}" title="Editar">
                                             <i class="material-symbols-outlined fs-18 text-primary">edit</i>
                                         </a>

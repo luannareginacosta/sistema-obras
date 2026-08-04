@@ -23,7 +23,8 @@
             border-bottom: 3px solid #0B6094;
             border-top: 1px solid #e2e8f0;
         }
-        .table-clean td { padding: 10px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; word-wrap: break-word; }
+        .table-clean td { padding: 10px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: middle !important; text-align: center !important; word-wrap: break-word; }
+        .table-clean th { vertical-align: middle !important; text-align: center !important; }
 
         /* DESTAQUES FINANCEIROS */
         .val-medido { color: #0284c7; font-weight: 700; }
@@ -35,11 +36,15 @@
 
         /* FILTROS CLEAN */
         .filter-area { border-bottom: 2px solid #0B6094; padding-bottom: 20px; margin-bottom: 25px; }
+        .filter-panel { padding: 20px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, .05); }
+        .filter-section-title { margin-bottom: 14px; color: #334155; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+        .column-panel { padding: 16px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .filter-actions { padding-top: 18px; border-top: 1px solid #e2e8f0; }
         .label-filter { font-size: 10px; font-weight: 800; color: #0B6094; text-transform: uppercase; letter-spacing: 0.5px; }
         .bg-custom-light { background-color: #f1f5f9 !important; border: none !important; }
 
-        .btn-view-ficha { color: #0B6094; text-decoration: none; transition: all 0.2s; display: inline-block; }
-        .btn-view-ficha:hover { color: #1d4ed8; transform: scale(1.2); }
+        .btn-view-ficha { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; color: #0B6094; font-size: 10px; font-weight: 700; text-decoration: none; background: #eaf5fb; border: 1px solid #c9e3f0; border-radius: 7px; transition: all 0.2s; }
+        .btn-view-ficha:hover { color: #fff; background: #0B6094; border-color: #0B6094; }
     </style>
 
     <div class="container-fluid py-3">
@@ -48,14 +53,17 @@
         <div class="filter-area no-print">
             <form action="{{ route('relatorios.convenios') }}" method="GET" id="formRelatorio">
                 <input type="hidden" name="acao" id="acao_input" value="visualizar">
+                <input type="hidden" name="colunas_enviadas" value="1">
 
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
+                <div class="filter-panel">
+                    <div class="filter-section-title">Filtros do relatório</div>
+                    <div class="row g-3 align-items-end">
+                    <div class="col-lg-4 col-md-6">
                         <span class="label-filter">Busca</span>
                         <input type="text" name="q" class="form-control form-control-sm bg-custom-light" value="{{ request('q') }}" placeholder="Nº Convênio ou Objeto...">
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-lg-2 col-md-6">
                         <span class="label-filter">Esfera</span>
                         <select name="esfera" class="form-select form-select-sm bg-custom-light">
                             <option value="">Todas</option>
@@ -64,7 +72,7 @@
                         </select>
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-lg-3 col-md-6">
                         <span class="label-filter">Concedente</span>
                         <select name="concedente_id" class="form-select form-select-sm bg-custom-light">
                             <option value="">Todos</option>
@@ -76,27 +84,57 @@
                         </select>
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-lg-3 col-md-6">
                         <span class="label-filter">Situação</span>
                         <select name="situacao" class="form-select form-select-sm bg-custom-light">
                             <option value="">Todas</option>
-                            <option value="em_execucao" {{ request('situacao') == 'em_execucao' ? 'selected' : '' }}>Em Execução</option>
-                            <option value="concluido" {{ request('situacao') == 'concluido' ? 'selected' : '' }}>Concluído</option>
-                            <option value="paralizado" {{ request('situacao') == 'paralizado' ? 'selected' : '' }}>Paralisado</option>
-                            <option value="prestacao_contas" {{ request('situacao') == 'prestacao_contas' ? 'selected' : '' }}>Prestação de Contas</option>
+                            @foreach($situacoesConvenio as $valor => $rotulo)
+                                <option value="{{ $valor }}" {{ request('situacao') === $valor ? 'selected' : '' }}>{{ $rotulo }}</option>
+                            @endforeach
                         </select>
                     </div>
 
-                    <div class="col-md-3 d-flex gap-2 justify-content-end">
+                    <div class="col-lg-4 col-md-6">
+                        <span class="label-filter">Vigência do Convênio</span>
+                        <select name="vigencia" class="form-select form-select-sm bg-custom-light">
+                            <option value="">Todas</option>
+                            <option value="vigentes" {{ request('vigencia') === 'vigentes' ? 'selected' : '' }}>Vigentes</option>
+                            <option value="vencidos" {{ request('vigencia') === 'vencidos' ? 'selected' : '' }}>Vencidos</option>
+                            <option value="vence_30" {{ request('vigencia') === 'vence_30' ? 'selected' : '' }}>Vence em até 30 dias</option>
+                            <option value="vence_60" {{ request('vigencia') === 'vence_60' ? 'selected' : '' }}>Vence em até 60 dias</option>
+                            <option value="vence_90" {{ request('vigencia') === 'vence_90' ? 'selected' : '' }}>Vence em até 90 dias</option>
+                            <option value="sem_vigencia" {{ request('vigencia') === 'sem_vigencia' ? 'selected' : '' }}>Sem vigência informada</option>
+                        </select>
+                    </div>
+
+                    <div class="col-lg-4 col-md-6">
+                        <label class="label-filter" for="vigencia_inicio">Data inicial</label>
+                        <input type="date"
+                               id="vigencia_inicio"
+                               name="vigencia_inicio"
+                               value="{{ request('vigencia_inicio') }}"
+                               class="form-control form-control-sm bg-custom-light">
+                    </div>
+
+                    <div class="col-lg-4 col-md-6">
+                        <label class="label-filter" for="vigencia_fim">Data final</label>
+                        <input type="date"
+                               id="vigencia_fim"
+                               name="vigencia_fim"
+                               value="{{ request('vigencia_fim') }}"
+                               class="form-control form-control-sm bg-custom-light">
+                    </div>
+
+                    <div class="col-12 d-flex gap-2 justify-content-end filter-actions">
                         <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-3 shadow-sm" style="background-color: #0B6094; border:none;">Filtrar</button>
                         <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-3 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-3 shadow-sm">PDF</button>
+                        <a href="{{ route('relatorios.convenios.pdf', request()->except('acao')) }}" class="btn btn-dark btn-sm px-3 shadow-sm">Baixar PDF</a>
                         <a href="{{ route('relatorios.convenios') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
-                </div>
+                    </div>
 
-                <div class="mt-4">
-                    <span class="label-filter d-block mb-2 text-muted">Exibir Colunas:</span>
+                <div class="column-panel mt-4">
+                    <span class="filter-section-title d-block mb-3">Colunas exibidas no grid</span>
                     <div class="d-flex flex-wrap gap-3">
                         @foreach($colunasDisponiveis as $key => $label)
                             <div class="form-check form-check-inline m-0">
@@ -106,6 +144,7 @@
                             </div>
                         @endforeach
                     </div>
+                </div>
                 </div>
             </form>
         </div>
@@ -144,71 +183,84 @@
                     </div>
                 </div>
 
-                <table class="table-clean">
+                <div class="table-responsive">
+                <table class="table-clean" style="min-width: {{ max(1000, count($colunasSelecionadas) * 115) }}px;">
                     <thead>
                     <tr>
-                        <th class="no-print text-center" style="width: 45px;">Ficha</th>
-                        @if(in_array('numero', $colunasSelecionadas)) <th style="width: 80px;" class="text-center">Nº Convênio</th> @endif
-                        @if(in_array('numero_complementar', $colunasSelecionadas)) <th style="width: 80px;">Nº Compl.</th> @endif
-                        @if(in_array('objeto_convenio', $colunasSelecionadas)) <th style="width: 150px;">Objeto</th> @endif
-                        @if(in_array('obra_vinculada', $colunasSelecionadas)) <th style="width: 150px;">Obra Vinculada</th> @endif
-                        @if(in_array('numero_contrato', $colunasSelecionadas)) <th style="width: 70px;" class="text-center">Contrato</th> @endif
-                        @if(in_array('vigencia_contrato', $colunasSelecionadas)) <th class="text-center" style="width: 90px;">Vigência</th> @endif
-                        @if(in_array('entradas_financeiro', $colunasSelecionadas)) <th class="text-end">Entradas</th> @endif
-                        @if(in_array('valor_pago_financeiro', $colunasSelecionadas)) <th class="text-end">V. Pago</th> @endif
-                        @if(in_array('saldo_em_conta', $colunasSelecionadas)) <th class="text-end">Saldo Conta</th> @endif
-                        @if(in_array('valor_medido', $colunasSelecionadas)) <th class="text-end">V. Medido</th> @endif
-                        @if(in_array('saldo_convenio', $colunasSelecionadas)) <th class="text-end">Saldo Conv.</th> @endif
+                        <th class="no-print text-center" style="width: 78px;">Detalhes</th>
+                        @foreach($colunasSelecionadas as $coluna)
+                            <th class="{{ in_array($coluna, ['valor_repasse', 'contrapartida', 'valor_global', 'entradas_financeiro', 'valor_pago_financeiro', 'saldo_em_conta', 'valor_medido', 'saldo_convenio']) ? 'text-end' : '' }}">
+                                {{ $colunasDisponiveis[$coluna] }}
+                            </th>
+                        @endforeach
                     </tr>
                     </thead>
                     <tbody>
-                    @foreach($dadosFormatados as $d)
+                    @forelse($dadosFormatados as $d)
                         <tr>
                             <td class="no-print text-center">
                                 <a href="{{ route('relatorios.convenio.individual', $d->raw->id) }}" class="btn-view-ficha">
-                                    <span style="font-size: 14px;">👁️</span>
+                                    Detalhes <span aria-hidden="true">→</span>
                                 </a>
                             </td>
-                            @if(in_array('numero', $colunasSelecionadas)) <td class="text-center fw-bold" style="color: #0B6094;">{{ $d->numero }}</td> @endif
-                            @if(in_array('numero_complementar', $colunasSelecionadas)) <td>{{ $d->numero_complementar }}</td> @endif
-                            @if(in_array('objeto_convenio', $colunasSelecionadas)) <td style="font-size: 8px;">{{ $d->objeto }}</td> @endif
-                            @if(in_array('obra_vinculada', $colunasSelecionadas)) <td style="font-size: 8px;" class="text-muted">{{ $d->obra_vinculada }}</td> @endif
-                            @if(in_array('numero_contrato', $colunasSelecionadas)) <td class="text-center">{{ $d->numero_contrato }}</td> @endif
-                            @if(in_array('vigencia_contrato', $colunasSelecionadas))
-                                <td class="text-center">
-                                    {{ $d->vigencia_contrato_data }}<br>
-                                    <small class="fw-bold {{ $d->vigencia_contrato_dias < 0 ? 'text-danger' : 'text-muted' }}">{{ $d->vigencia_contrato_dias }}d</small>
-                                </td>
-                            @endif
-                            @if(in_array('entradas_financeiro', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($d->entradas, 2, ',', '.') }}</td> @endif
-                            @if(in_array('valor_pago_financeiro', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($d->valor_pago, 2, ',', '.') }}</td> @endif
-                            @if(in_array('saldo_em_conta', $colunasSelecionadas)) <td class="text-end fw-bold text-success">R$ {{ number_format($d->saldo_conta, 2, ',', '.') }}</td> @endif
-                            @if(in_array('valor_medido', $colunasSelecionadas)) <td class="text-end val-medido">R$ {{ number_format($d->valor_medido, 2, ',', '.') }}</td> @endif
-                            @if(in_array('saldo_convenio', $colunasSelecionadas)) <td class="text-end val-saldo">R$ {{ number_format($d->saldo_convenio, 2, ',', '.') }}</td> @endif
+                            @foreach($colunasSelecionadas as $coluna)
+                                @switch($coluna)
+                                    @case('numero') <td class="fw-bold" style="color: #0B6094;">{{ $d->numero }}</td> @break
+                                    @case('numero_complementar') <td>{{ $d->numero_complementar }}</td> @break
+                                    @case('objeto_convenio') <td>{{ $d->objeto }}</td> @break
+                                    @case('obra_vinculada') <td>{{ $d->obra_vinculada }}</td> @break
+                                    @case('numero_contrato') <td>{{ $d->numero_contrato }}</td> @break
+                                    @case('vigencia_contrato')
+                                        <td class="text-center">{{ $d->vigencia_contrato_data }}<br><small class="{{ $d->vigencia_contrato_dias < 0 ? 'text-danger' : 'text-muted' }}">{{ $d->vigencia_contrato_dias }}d</small></td>
+                                        @break
+                                    @case('concedente') <td>{{ $d->concedente_sigla }}</td> @break
+                                    @case('valor_repasse') <td class="text-end">R$ {{ number_format($d->valor_repasse, 2, ',', '.') }}</td> @break
+                                    @case('contrapartida') <td class="text-end">R$ {{ number_format($d->contrapartida, 2, ',', '.') }}</td> @break
+                                    @case('valor_global') <td class="text-end fw-bold">R$ {{ number_format($d->valor_global, 2, ',', '.') }}</td> @break
+                                    @case('entradas_financeiro') <td class="text-end">R$ {{ number_format($d->entradas, 2, ',', '.') }}</td> @break
+                                    @case('valor_pago_financeiro') <td class="text-end">R$ {{ number_format($d->valor_pago, 2, ',', '.') }}</td> @break
+                                    @case('saldo_em_conta') <td class="text-end fw-bold text-success">R$ {{ number_format($d->saldo_conta, 2, ',', '.') }}</td> @break
+                                    @case('valor_medido') <td class="text-end val-medido">R$ {{ number_format($d->valor_medido, 2, ',', '.') }}</td> @break
+                                    @case('saldo_convenio') <td class="text-end val-saldo">R$ {{ number_format($d->saldo_convenio, 2, ',', '.') }}</td> @break
+                                    @case('vigencia')
+                                        <td class="text-center">{{ $d->vigencia_conv_data }}<br>@if($d->vigencia_conv_data !== '—')<small class="{{ $d->vigencia_conv < 0 ? 'text-danger' : 'text-muted' }}">{{ $d->vigencia_conv }}d</small>@endif</td>
+                                        @break
+                                    @case('situacao')
+                                        <td><span class="badge bg-light text-dark border">{{ $d->situacao_label }}</span></td>
+                                        @break
+                                @endswitch
+                            @endforeach
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="{{ count($colunasSelecionadas) + 1 }}" class="text-center text-muted py-4">Nenhum convênio encontrado para os filtros informados.</td></tr>
+                    @endforelse
                     </tbody>
                     <tfoot class="fw-bold" style="border-top: 3px solid #0B6094; background: #f8fafc;">
                     <tr>
-                        <td class="no-print"></td>
-                        @php
-                            // Cálculo dinâmico de colspan para alinhar os totais
-                            $colsTexto = ['numero', 'numero_complementar', 'objeto_convenio', 'obra_vinculada'];
-                            $colspan = 0;
-                            foreach($colsTexto as $ct) { if(in_array($ct, $colunasSelecionadas)) $colspan++; }
-                        @endphp
-                        <td colspan="{{ $colspan }}" class="text-end" style="color: #0B6094; padding: 12px;">TOTAIS CONSOLIDADOS:</td>
-
-                        @if(in_array('numero_contrato', $colunasSelecionadas)) <td></td> @endif
-                        @if(in_array('vigencia_contrato', $colunasSelecionadas)) <td></td> @endif
-                        @if(in_array('entradas_financeiro', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('entradas'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_pago_financeiro', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_pago'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('saldo_em_conta', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('saldo_conta'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_medido', $colunasSelecionadas)) <td class="text-end text-info">R$ {{ number_format($dadosFormatados->sum('valor_medido'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('saldo_convenio', $colunasSelecionadas)) <td class="text-end text-danger">R$ {{ number_format($dadosFormatados->sum('saldo_convenio'), 2, ',', '.') }}</td> @endif
+                        <td class="no-print text-center" style="color: #0B6094;">Totais</td>
+                        @foreach($colunasSelecionadas as $coluna)
+                            @php
+                                $totalCampo = [
+                                    'valor_repasse' => 'valor_repasse',
+                                    'contrapartida' => 'contrapartida',
+                                    'valor_global' => 'valor_global',
+                                    'entradas_financeiro' => 'entradas',
+                                    'valor_pago_financeiro' => 'valor_pago',
+                                    'saldo_em_conta' => 'saldo_conta',
+                                    'valor_medido' => 'valor_medido',
+                                    'saldo_convenio' => 'saldo_convenio',
+                                ][$coluna] ?? null;
+                            @endphp
+                            <td class="{{ $totalCampo ? 'text-end' : '' }}">
+                                @if($totalCampo)
+                                    R$ {{ number_format($dadosFormatados->sum($totalCampo), 2, ',', '.') }}
+                                @endif
+                            </td>
+                        @endforeach
                     </tr>
                     </tfoot>
                 </table>
+                </div>
             </div>
         </div>
     </div>

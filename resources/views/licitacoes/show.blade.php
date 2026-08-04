@@ -77,6 +77,7 @@
             </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('licitacoes.index') }}" class="btn btn-white border shadow-sm"><i class="ti ti-arrow-left me-1"></i> Voltar</a>
+                <a href="{{ route('relatorios.licitacao.individual', $licitacao->id) }}" class="btn btn-outline-secondary shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
 
                 {{-- ATALHO PARA LANCES NO TOPO --}}
                 <a href="{{ route('licitacoes.lances', $licitacao->id) }}" class=" text-white btn btn-primary shadow-sm">

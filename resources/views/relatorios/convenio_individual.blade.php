@@ -5,11 +5,33 @@
         @media print {
             .no-print { display: none !important; }
             body { background: #fff !important; font-family: "Arial", sans-serif; font-size: 9px; }
-            @page { size: A4 portrait; margin: 1cm; }
+            @page { size: A4 portrait; margin: 1.5cm; }
+            .convenio-individual-report {
+                width: 100% !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
             .section-header { border-bottom: 2px solid #1e40af !important; color: #1e40af !important; -webkit-print-color-adjust: exact; }
         }
 
-        .document-wrapper { background: #fff; color: #333; }
+        .convenio-individual-report {
+            width: 100%;
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+            color: #333;
+            background: transparent;
+            box-sizing: border-box;
+        }
+
+        .convenio-report-actions {
+            margin-bottom: 20px;
+            padding: 0;
+            background: transparent;
+            border: 0;
+            box-shadow: none;
+        }
         .section-header {
             color: #1e40af; padding: 12px 0 5px 0; font-weight: 800;
             text-transform: uppercase; font-size: 10px; border-bottom: 2px solid #1e40af;
@@ -30,14 +52,13 @@
         .text-saida { color: #dc2626; font-weight: 700; }
     </style>
 
-    <div class="container py-2">
-        <div class="no-print mb-4 d-flex justify-content-between align-items-center bg-light p-3 border rounded shadow-sm">
+    <div class="convenio-individual-report">
+        <div class="convenio-report-actions no-print d-flex justify-content-between align-items-center">
             <button onclick="window.history.back()" class="btn btn-sm btn-outline-secondary px-4">Voltar</button>
-            <button onclick="window.print()" class="btn btn-sm btn-primary px-4">Imprimir Dossiê Completo</button>
+            <a href="{{ request()->fullUrlWithQuery(['acao' => 'pdf']) }}" class="btn btn-sm btn-primary px-4">Baixar PDF</a>
         </div>
 
-        <div class="document-wrapper">
-            {{-- CABEÇALHO --}}
+        {{-- CABEÇALHO --}}
             <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-4">
                 <div class="d-flex align-items-center">
                     @php
@@ -244,6 +265,5 @@
                     </div>
                 </div>
             </div>
-        </div>
     </div>
 @endsection

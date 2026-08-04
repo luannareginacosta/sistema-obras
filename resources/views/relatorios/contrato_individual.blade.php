@@ -26,7 +26,7 @@
         .table-clean td { padding: 6px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 
         .table-financeira { width: 100%; border: 1px solid #e2e8f0; margin: 10px 0; border-collapse: collapse; }
-        .table-financeira td { padding: 10px; border: 1px solid #e2e8f0; text-align: center; width: 33.3%; }
+        .table-financeira td { padding: 8px; border: 1px solid #e2e8f0; text-align: center; width: 25%; }
 
         .label-sm { font-size: 8px; color: #64748b; text-transform: uppercase; font-weight: 700; display: block; }
         .value-md { font-size: 10px; font-weight: 700; color: #1e293b; display: block; }
@@ -42,9 +42,9 @@
 
     <div class="container py-2">
         {{-- BOTÕES DE AÇÃO (SOMENTE TELA) --}}
-        <div class="no-print mb-4 d-flex justify-content-between align-items-center bg-light p-3 border rounded shadow-sm">
+        <div class="no-print mb-4 d-flex justify-content-between align-items-center">
             <button onclick="window.history.back()" class="btn btn-sm btn-outline-secondary px-4">Voltar</button>
-            <button onclick="window.print()" class="btn btn-sm btn-primary px-4">Imprimir Dossiê do Contrato</button>
+            <a href="{{ request()->fullUrlWithQuery(['acao' => 'pdf']) }}" class="btn btn-sm btn-primary px-4">Baixar PDF</a>
         </div>
 
         <div class="document-wrapper">
@@ -130,6 +130,7 @@
                 </tr>
                 <tr>
                     <td><span class="label-sm">Total Medido</span><span class="value-md text-primary">R$ {{ number_format($totalMedido, 2, ',', '.') }}</span></td>
+                    <td><span class="label-sm">Total Pago</span><span class="value-md text-success-custom">R$ {{ number_format($totalPago, 2, ',', '.') }}</span></td>
                     <td><span class="label-sm">Saldo a Executar</span><span class="value-md text-danger-custom">R$ {{ number_format($saldoRemanescente, 2, ',', '.') }}</span></td>
                     <td style="background-color: #f1f5f9;"><span class="label-sm">% Execução Real</span><span class="value-md">{{ number_format($percentualExecucao, 2, ',', '.') }}%</span></td>
                 </tr>
@@ -169,8 +170,9 @@
                     <th style="width: 10%">Nº</th>
                     <th style="width: 25%">Período</th>
                     <th style="width: 20%">Nota Fiscal</th>
-                    <th style="width: 20%">Pagamento</th>
-                    <th style="width: 25%" class="text-end">Valor Medido</th>
+                    <th style="width: 18%">Pagamentos</th>
+                    <th style="width: 18%" class="text-end">Valor Medido</th>
+                    <th style="width: 18%" class="text-end">Valor Pago</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -179,11 +181,12 @@
                         <td class="fw-bold">{{ $med->numero }}ª</td>
                         <td>{{ $med->periodo ?? '—' }}</td>
                         <td>{{ $med->nota_fiscal ?? '—' }}</td>
-                        <td>{{ $med->data_pagamento?->format('d/m/Y') ?? 'Pendente' }}</td>
+                        <td>{{ $med->pagamentos->pluck('data_pagamento')->filter()->map(fn ($data) => \Carbon\Carbon::parse($data)->format('d/m/Y'))->join(', ') ?: 'Pendente' }}</td>
                         <td class="text-end fw-bold">R$ {{ number_format($med->valor_medicao, 2, ',', '.') }}</td>
+                        <td class="text-end fw-bold text-success">R$ {{ number_format($med->pagamentos->sum('valor_pago'), 2, ',', '.') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center py-3 text-muted">Nenhuma medição processada até o momento.</td></tr>
+                    <tr><td colspan="6" class="text-center py-3 text-muted">Nenhuma medição processada até o momento.</td></tr>
                 @endforelse
                 </tbody>
             </table>

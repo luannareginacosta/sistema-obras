@@ -72,6 +72,7 @@
             </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('contratos.index') }}" class="btn btn-white border shadow-sm"><i class="ti ti-arrow-left me-1"></i> Voltar</a>
+                <a href="{{ route('relatorios.contrato.individual', $contrato->id) }}" class="btn btn-outline-secondary shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
                 <a href="{{ route('contratos.edit', $contrato) }}" class="btn btn-outline-primary shadow-sm"><i class="ti ti-edit me-1"></i> Editar</a>
             </div>
         </div>

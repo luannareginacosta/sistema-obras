@@ -18,12 +18,13 @@
 
         .table-clean { width: 100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed; margin-top: 10px; }
         .table-clean th {
-            background: #f8fafc; color: #1e40af;
+            background: #f8fafc; color: #0B6094;
             font-weight: 800; text-transform: uppercase; padding: 12px 4px;
-            border-bottom: 3px solid #1e40af;
+            border-bottom: 3px solid #0B6094;
             border-top: 1px solid #e2e8f0;
         }
-        .table-clean td { padding: 10px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; word-wrap: break-word; }
+        .table-clean td { padding: 10px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: middle !important; text-align: center !important; word-wrap: break-word; }
+        .table-clean th { vertical-align: middle !important; text-align: center !important; }
 
         /* DESTAQUES FINANCEIROS */
         .val-medido { color: #0284c7; font-weight: 700; }
@@ -35,20 +36,17 @@
         .fw-bold { font-weight: 700 !important; }
 
         /* FILTROS CLEAN */
-        .filter-area { border-bottom: 2px solid #1e40af; padding-bottom: 20px; margin-bottom: 25px; }
-        .label-filter { font-size: 10px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.5px; }
+        .filter-area { border-bottom: 2px solid #0B6094; padding-bottom: 20px; margin-bottom: 25px; }
+        .filter-panel { padding: 20px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, .05); }
+        .filter-section-title { margin-bottom: 14px; color: #334155; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+        .column-panel { padding: 16px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .filter-actions { padding-top: 18px; border-top: 1px solid #e2e8f0; }
+        .label-filter { font-size: 10px; font-weight: 800; color: #0B6094; text-transform: uppercase; letter-spacing: 0.5px; }
         .bg-custom-light { background-color: #f1f5f9 !important; border: none !important; }
 
         /* Estilo do Botão Individual */
-        .btn-view-ficha {
-            color: #1e40af;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-        .btn-view-ficha:hover {
-            color: #1d4ed8;
-            transform: scale(1.2);
-        }
+        .btn-view-ficha { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; color: #0B6094; font-size: 10px; font-weight: 700; text-decoration: none; background: #eaf5fb; border: 1px solid #c9e3f0; border-radius: 7px; transition: all 0.2s; }
+        .btn-view-ficha:hover { color: #fff; background: #0B6094; border-color: #0B6094; }
     </style>
 
     <div class="container-fluid py-3">
@@ -57,14 +55,17 @@
         <div class="filter-area no-print">
             <form action="{{ route('relatorios.geral') }}" method="GET" id="formRelatorio">
                 <input type="hidden" name="acao" id="acao_input" value="visualizar">
+                <input type="hidden" name="colunas_enviadas" value="1">
 
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
+                <div class="filter-panel">
+                    <div class="filter-section-title">Filtros do relatório</div>
+                    <div class="row g-3 align-items-end">
+                    <div class="col-lg-4 col-md-6">
                         <span class="label-filter">Busca</span>
                         <input type="text" name="q" class="form-control form-control-sm bg-custom-light" value="{{ request('q') }}" placeholder="Objeto ou Secretaria...">
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-lg-3 col-md-6">
                         <span class="label-filter">Tipo</span>
                         <select name="v_projeto" class="form-select form-select-sm bg-custom-light">
                             <option value="">Todos</option>
@@ -72,7 +73,7 @@
                             <option value="N" {{ request('v_projeto') == 'N' ? 'selected' : '' }}>Obra</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-lg-3 col-md-6">
                         <span class="label-filter">Secretaria</span>
                         <select name="secretaria_id" class="form-select form-select-sm bg-custom-light">
                             <option value="">Todas</option>
@@ -81,16 +82,16 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-7 d-flex gap-2 justify-content-end">
-                        <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-4 shadow-sm" style="background-color: #1e40af; border:none;">Filtrar</button>
-                        <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-4 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-4 shadow-sm">PDF</button>
+                    <div class="col-12 d-flex gap-2 justify-content-end filter-actions">
+                        <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-3 shadow-sm" style="background-color: #0B6094; border:none;">Filtrar</button>
+                        <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-3 shadow-sm">Excel</button>
+                        <a href="{{ route('relatorios.geral.pdf', request()->except('acao')) }}" class="btn btn-dark btn-sm px-3 shadow-sm">Baixar PDF</a>
                         <a href="{{ route('relatorios.geral') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
-                </div>
+                    </div>
 
-                <div class="mt-4">
-                    <span class="label-filter d-block mb-2 text-muted">Exibir Colunas:</span>
+                <div class="column-panel mt-4">
+                    <span class="filter-section-title d-block mb-3">Colunas exibidas no grid</span>
                     <div class="d-flex flex-wrap gap-3">
                         @foreach($colunasDisponiveis as $key => $label)
                             <div class="form-check form-check-inline m-0">
@@ -100,6 +101,7 @@
                             </div>
                         @endforeach
                     </div>
+                </div>
                 </div>
             </form>
         </div>
@@ -143,64 +145,67 @@
                 </div>
 
 
-                <table class="table-clean">
+                <div class="table-responsive">
+                <table class="table-clean" style="min-width: {{ max(1000, count($colunasSelecionadas) * 115) }}px;">
                     <thead>
                     <tr>
-                        <th class="no-print text-center" style="width: 40px;">Ficha</th>
-                        @if(in_array('objeto', $colunasSelecionadas)) <th style="width: 20%;">Objeto</th> @endif
-                        @if(in_array('secretaria', $colunasSelecionadas)) <th style="width: 12%;">Secretaria</th> @endif
-                        @if(in_array('empresa', $colunasSelecionadas)) <th style="width: 12%;">Empresa</th> @endif
-                        @if(in_array('vencimento', $colunasSelecionadas)) <th class="text-center" style="width: 8%;">Venc</th> @endif
-                        @if(in_array('vigencia', $colunasSelecionadas)) <th class="text-center" style="width: 8%;">Vigência</th> @endif
-                        @if(in_array('valor_contrato', $colunasSelecionadas)) <th class="text-end" style="width: 10%;">V. Contratado</th> @endif
-                        @if(in_array('valor_medido', $colunasSelecionadas)) <th class="text-end" style="width: 10%;">V. Medido</th> @endif
-                        @if(in_array('valor_pago', $colunasSelecionadas)) <th class="text-end" style="width: 10%;">V. Pago</th> @endif
-                        @if(in_array('saldo', $colunasSelecionadas)) <th class="text-end" style="width: 10%;">Saldo a Pagar</th> @endif
-                        @if(in_array('situacao', $colunasSelecionadas)) <th class="text-center" style="width: 10%;">Situação</th> @endif
+                        <th class="no-print text-center" style="width: 78px;">Detalhes</th>
+                        @foreach($colunasSelecionadas as $coluna)
+                            <th class="{{ in_array($coluna, ['valor_contrato', 'valor_medido', 'valor_pago', 'saldo']) ? 'text-end' : '' }}">
+                                {{ $colunasDisponiveis[$coluna] }}
+                            </th>
+                        @endforeach
                     </tr>
                     </thead>
                     <tbody>
-                    @foreach($dadosFormatados as $d)
+                    @forelse($dadosFormatados as $d)
                         <tr>
-                            {{-- BOTÃO DA FICHA INDIVIDUAL (Usa o ID da Obra original do Controller) --}}
-                        
                             <td class="no-print text-center">
                                 <a href="{{ route('relatorios.obra.individual', $d->raw->id) }}" class="btn-view-ficha">
-                                    <span style="font-size: 14px;">👁️</span>
+                                    Detalhes <span aria-hidden="true">→</span>
                                 </a>
                             </td>
-
-                            @if(in_array('objeto', $colunasSelecionadas)) <td class="fw-bold">{{ Str::limit($d->raw->objeto, 80) }}</td> @endif
-                            @if(in_array('secretaria', $colunasSelecionadas)) <td>{{ $d->raw->secretaria->nome ?? '—' }}</td> @endif
-                            @if(in_array('empresa', $colunasSelecionadas)) <td>{{ $d->empresa }}</td> @endif
-                            @if(in_array('vencimento', $colunasSelecionadas)) <td class="text-center">{{ $d->data_final ? \Carbon\Carbon::parse($d->data_final)->format('d/m/Y') : '—' }}</td> @endif
-                            @if(in_array('vigencia', $colunasSelecionadas)) <td class="text-center {{ $d->vigencia < 0 ? 'text-danger fw-bold' : '' }}">{{ (int)$d->vigencia }} d</td> @endif
-                            @if(in_array('valor_contrato', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($d->raw->valor_contrato, 2, ',', '.') }}</td> @endif
-                            @if(in_array('valor_medido', $colunasSelecionadas)) <td class="text-end val-medido">R$ {{ number_format($d->valor_medido, 2, ',', '.') }}</td> @endif
-                            @if(in_array('valor_pago', $colunasSelecionadas)) <td class="text-end val-pago">R$ {{ number_format($d->valor_pago, 2, ',', '.') }}</td> @endif
-                            @if(in_array('saldo', $colunasSelecionadas)) <td class="text-end val-saldo">R$ {{ number_format($d->valor_a_pagar, 2, ',', '.') }}</td> @endif
-                            @if(in_array('situacao', $colunasSelecionadas))
-                                <td class="text-center">
-                                    <span class="fw-bold text-uppercase" style="color: {{ $d->raw->status_visual['color'] ?? '#333' }}; font-size: 8px; border: 1px solid {{ $d->raw->status_visual['color'] ?? '#ccc' }}; padding: 2px 4px; border-radius: 3px;">
-                                        {{ $d->raw->situacao }}
-                                    </span>
-                                </td>
-                            @endif
+                            @foreach($colunasSelecionadas as $coluna)
+                                @switch($coluna)
+                                    @case('objeto') <td class="fw-bold" style="color: #0B6094;">{{ Str::limit($d->raw->objeto, 80) }}</td> @break
+                                    @case('secretaria') <td>{{ $d->raw->secretaria->nome ?? '—' }}</td> @break
+                                    @case('vprojeto') <td>{{ $d->tipo_label }}</td> @break
+                                    @case('empresa') <td>{{ $d->empresa }}</td> @break
+                                    @case('vencimento') <td>{{ $d->data_final ? \Carbon\Carbon::parse($d->data_final)->format('d/m/Y') : '—' }}</td> @break
+                                    @case('vigencia') <td class="{{ $d->vigencia < 0 ? 'text-danger fw-bold' : '' }}">{{ (int) $d->vigencia }}d</td> @break
+                                    @case('valor_contrato') <td class="text-end">R$ {{ number_format($d->raw->valor_contrato, 2, ',', '.') }}</td> @break
+                                    @case('valor_medido') <td class="text-end val-medido">R$ {{ number_format($d->valor_medido, 2, ',', '.') }}</td> @break
+                                    @case('valor_pago') <td class="text-end val-pago">R$ {{ number_format($d->valor_pago, 2, ',', '.') }}</td> @break
+                                    @case('saldo') <td class="text-end val-saldo">R$ {{ number_format($d->valor_a_pagar, 2, ',', '.') }}</td> @break
+                                    @case('situacao') <td><span class="badge bg-light text-dark border">{{ $d->raw->situacao }}</span></td> @break
+                                @endswitch
+                            @endforeach
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="{{ count($colunasSelecionadas) + 1 }}" class="text-center text-muted py-4">Nenhuma obra encontrada para os filtros informados.</td></tr>
+                    @endforelse
                     </tbody>
-                    <tfoot class="fw-bold" style="border-top: 3px solid #1e40af; background: #f8fafc;">
+                    <tfoot class="fw-bold" style="border-top: 3px solid #0B6094; background: #f8fafc;">
                     <tr>
-                        <td class="no-print"></td>
-                        <td colspan="{{ in_array('objeto', $colunasSelecionadas) + in_array('secretaria', $colunasSelecionadas) + in_array('empresa', $colunasSelecionadas) }}" class="text-end text-primary" style="padding: 15px 4px;">TOTAL CONSOLIDADO:</td>
-                        @if(in_array('valor_contrato', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum(fn($d) => $d->raw->valor_contrato), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_medido', $colunasSelecionadas)) <td class="text-end text-info">R$ {{ number_format($dadosFormatados->sum('valor_medido'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_pago', $colunasSelecionadas)) <td class="text-end text-success">R$ {{ number_format($dadosFormatados->sum('valor_pago'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('saldo', $colunasSelecionadas)) <td class="text-end text-danger">R$ {{ number_format($dadosFormatados->sum('valor_a_pagar'), 2, ',', '.') }}</td> @endif
-                        <td></td>
+                        <td class="no-print text-center" style="color: #0B6094;">Totais</td>
+                        @foreach($colunasSelecionadas as $coluna)
+                            @php
+                                $total = match ($coluna) {
+                                    'valor_contrato' => $dadosFormatados->sum(fn ($d) => $d->raw->valor_contrato),
+                                    'valor_medido' => $dadosFormatados->sum('valor_medido'),
+                                    'valor_pago' => $dadosFormatados->sum('valor_pago'),
+                                    'saldo' => $dadosFormatados->sum('valor_a_pagar'),
+                                    default => null,
+                                };
+                            @endphp
+                            <td class="{{ $total !== null ? 'text-end' : 'text-center' }}">
+                                {{ $total !== null ? 'R$ '.number_format($total, 2, ',', '.') : '—' }}
+                            </td>
+                        @endforeach
                     </tr>
                     </tfoot>
                 </table>
+                </div>
             </div>
         </div>
     </div>

@@ -39,9 +39,9 @@
 
     <div class="container py-2">
         {{-- BOTÕES DE AÇÃO --}}
-        <div class="no-print mb-4 d-flex justify-content-between align-items-center bg-light p-3 border rounded shadow-sm">
+        <div class="no-print mb-4 d-flex justify-content-between align-items-center">
             <button onclick="window.history.back()" class="btn btn-sm btn-outline-secondary px-4">Voltar</button>
-            <button onclick="window.print()" class="btn btn-sm btn-primary px-4">Imprimir Ficha de Medição</button>
+            <a href="{{ request()->fullUrlWithQuery(['acao' => 'pdf']) }}" class="btn btn-sm btn-primary px-4">Baixar PDF</a>
         </div>
 
         <div class="document-wrapper">

@@ -82,6 +82,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
+                <a href="{{ route('relatorios.obra.individual', $obra->id) }}" class="btn btn-outline-secondary shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
                 <a href="{{ route('obras.edit', $obra) }}" class="btn btn-outline-primary shadow-sm">
                     <i class="ti ti-edit me-1"></i> Editar Obra
                 </a>

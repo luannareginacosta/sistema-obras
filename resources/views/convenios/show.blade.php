@@ -96,6 +96,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
+                <a href="{{ route('relatorios.convenio.individual', $convenio->id) }}" class="btn btn-outline-secondary shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
                 <a href="{{ route('convenios.edit', $convenio) }}" class="btn btn-outline-primary shadow-sm"><i class="ti ti-edit me-1"></i> Editar</a>
             </div>
         </div>

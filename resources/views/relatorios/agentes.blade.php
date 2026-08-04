@@ -59,7 +59,7 @@
                     <div class="col-md-7 d-flex gap-2 justify-content-end">
                         <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-4 shadow-sm" style="background-color: #1e40af; border:none;">Filtrar</button>
                         <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-4 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-4 shadow-sm">PDF</button>
+                        <button type="submit" onclick="document.getElementById('acao_input').value='pdf'" class="btn btn-dark btn-sm px-4 shadow-sm">Baixar PDF</button>
                         <a href="{{ route('relatorios.agentes') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
                 </div>
@@ -101,6 +101,7 @@
                 <table class="table-clean">
                     <thead>
                     <tr>
+                        <th class="no-print text-center" style="width:70px;">Detalhes</th>
                         @if(in_array('tipo', $colunasSelecionadas)) <th style="width: 50px;" class="text-center">Tipo</th> @endif
                         @if(in_array('nome', $colunasSelecionadas)) <th style="width: 250px;">Nome / Razão Social</th> @endif
                         @if(in_array('documento', $colunasSelecionadas)) <th style="width: 120px;">Documento</th> @endif
@@ -113,6 +114,7 @@
                     <tbody>
                     @foreach($dadosFormatados as $d)
                         <tr>
+                            <td class="no-print text-center"><a href="{{ route('relatorios.agente.individual', $d->raw->id) }}" class="btn btn-sm btn-outline-primary">Ver</a></td>
                             @if(in_array('tipo', $colunasSelecionadas))
                                 <td class="text-center">
                                     <span class="{{ $d->tipo == 'PJ' ? 'badge-pj' : 'badge-pf' }}">{{ $d->tipo }}</span>

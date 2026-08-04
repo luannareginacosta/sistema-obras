@@ -65,6 +65,7 @@
                 <a href="{{ route('demandas.index', ['vinculo_id' => $demanda->vinculo_id, 'vinculo_tipo' => $demanda->vinculo_tipo]) }}" class="btn btn-white border shadow-sm">
                     <i class="ti ti-arrow-left me-1"></i> Voltar
                 </a>
+                <a href="{{ route('relatorios.demanda.individual', $demanda->id) }}" class="btn btn-outline-secondary shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
                 <a href="{{ route('demandas.edit', $demanda) }}" class="btn btn-outline-primary shadow-sm">
                     <i class="ti ti-edit me-1"></i> Editar
                 </a>

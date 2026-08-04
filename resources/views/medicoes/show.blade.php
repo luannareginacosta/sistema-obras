@@ -113,6 +113,7 @@
                 <a href="{{ route('contratos.show', $medicao->contrato_id) }}" class="btn btn-white btn-sm px-3 fw-bold shadow-sm">
                     <i class="ti ti-arrow-left me-1"></i> Contrato
                 </a>
+                <a href="{{ route('relatorios.medicao.individual', $medicao->id) }}" class="btn btn-outline-secondary btn-sm px-3 fw-bold shadow-sm"><i class="ti ti-file-report me-1"></i> Relatório</a>
                 <a href="{{ route('medicoes.edit', $medicao) }}" class="btn btn-primary btn-sm px-3 fw-bold shadow-sm">
                     <i class="ti ti-edit me-1"></i> Editar Medição
                 </a>

@@ -75,7 +75,7 @@
                     <div class="col-md-6 d-flex gap-2 justify-content-end">
                         <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-4 shadow-sm" style="background-color: #1e40af; border:none;">Filtrar</button>
                         <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-4 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-4 shadow-sm">PDF</button>
+                        <button type="submit" onclick="document.getElementById('acao_input').value='pdf'" class="btn btn-dark btn-sm px-4 shadow-sm">Baixar PDF</button>
                         <a href="{{ route('relatorios.contratos') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
                 </div>
@@ -178,8 +178,8 @@
                                 </td>
                             @endif
                             @if(in_array('prazo', $colunasSelecionadas))
-                                <td class="text-center {{ $d->prazo < 0 ? 'text-danger fw-bold' : '' }}">
-                                    {{ $d->prazo }} d
+                                <td class="text-center {{ $d->prazo !== null && $d->prazo < 0 ? 'text-danger fw-bold' : '' }}">
+                                    {{ $d->prazo === null ? 'Concluído' : $d->prazo.' d' }}
                                 </td>
                             @endif
                             @if(in_array('valor_inicial', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($d->valor_inicial, 2, ',', '.') }}</td> @endif
@@ -198,13 +198,10 @@
                     <tfoot class="fw-bold" style="border-top: 3px solid #1e40af; background: #f8fafc;">
                     <tr>
                         <td class="no-print"></td>
-                        <td colspan="{{ in_array('numero', $colunasSelecionadas) + in_array('empresa', $colunasSelecionadas) + in_array('objeto_obra', $colunasSelecionadas) }}" class="text-end text-primary" style="padding: 15px 4px;">TOTAIS CONSOLIDADOS:</td>
-                        @if(in_array('valor_inicial', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_inicial'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_aditivos', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_aditivos'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_final', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_final'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('valor_medido', $colunasSelecionadas)) <td class="text-end text-info">R$ {{ number_format($dadosFormatados->sum('valor_medido'), 2, ',', '.') }}</td> @endif
-                        @if(in_array('saldo', $colunasSelecionadas)) <td class="text-end text-danger">R$ {{ number_format($dadosFormatados->sum('saldo'), 2, ',', '.') }}</td> @endif
-                        <td></td>
+                        @foreach($colunasSelecionadas as $coluna)
+                            @php $total = in_array($coluna, ['valor_inicial','valor_aditivos','valor_final','valor_medido','saldo']) ? $dadosFormatados->sum($coluna) : null; @endphp
+                            <td class="{{ $total !== null ? 'text-end' : 'text-center' }}">{{ $total !== null ? 'R$ '.number_format($total, 2, ',', '.') : ($loop->first ? 'TOTAIS' : '—') }}</td>
+                        @endforeach
                     </tr>
                     </tfoot>
                 </table>

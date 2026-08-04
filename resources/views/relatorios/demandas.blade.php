@@ -73,7 +73,7 @@
                     <div class="col-md-5 d-flex gap-2 justify-content-end">
                         <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-4 shadow-sm" style="background-color: #1e40af; border:none;">Filtrar</button>
                         <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-4 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-4 shadow-sm">PDF</button>
+                        <button type="submit" onclick="document.getElementById('acao_input').value='pdf'" class="btn btn-dark btn-sm px-4 shadow-sm">Baixar PDF</button>
                         <a href="{{ route('relatorios.demandas') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
                 </div>
@@ -134,6 +134,7 @@
                 <table class="table-clean">
                     <thead>
                     <tr>
+                        <th class="no-print text-center" style="width:70px;">Detalhes</th>
                         @if(in_array('objeto', $colunasSelecionadas)) <th style="width: 25%;">Demanda / Tarefa</th> @endif
                         @if(in_array('responsavel', $colunasSelecionadas)) <th style="width: 15%;">Responsável</th> @endif
                         @if(in_array('vinculo_objeto', $colunasSelecionadas)) <th style="width: 20%;">Vínculo (Objeto)</th> @endif
@@ -146,6 +147,7 @@
                     <tbody>
                     @foreach($dadosFormatados as $d)
                         <tr>
+                            <td class="no-print text-center"><a href="{{ route('relatorios.demanda.individual', $d->raw->id) }}" class="btn btn-sm btn-outline-primary">Ver</a></td>
                             @if(in_array('objeto', $colunasSelecionadas)) <td class="fw-bold text-dark">{{ $d->objeto }}</td> @endif
                             @if(in_array('responsavel', $colunasSelecionadas)) <td>{{ $d->responsavel }}</td> @endif
                             @if(in_array('vinculo_objeto', $colunasSelecionadas)) <td style="font-size: 8px;" class="text-muted">{{ $d->vinculo_objeto }}</td> @endif

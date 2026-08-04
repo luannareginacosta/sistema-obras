@@ -30,9 +30,9 @@
 
     <div class="container py-3">
         {{-- AÇÕES --}}
-        <div class="no-print mb-4 d-flex justify-content-between align-items-center bg-light p-3 border rounded shadow-sm">
+        <div class="no-print mb-4 d-flex justify-content-between align-items-center">
             <button onclick="window.history.back()" class="btn btn-sm btn-outline-secondary px-4">Voltar</button>
-            <button onclick="window.print()" class="btn btn-sm btn-primary px-4">Imprimir Dossiê</button>
+            <a href="{{ request()->fullUrlWithQuery(['acao' => 'pdf']) }}" class="btn btn-sm btn-primary px-4">Baixar PDF</a>
         </div>
 
         <div class="document-wrapper">
@@ -114,7 +114,7 @@
                     <td><span class="label-sm">Contrato Vigente</span><span class="value-md">{{ $contratoObra->numero ?? 'AGUARDANDO' }}</span></td>
                 </tr>
                 <tr>
-                    <td colspan="2"><span class="label-sm">Empresa Contratada</span><span class="value-md text-primary">{{ $contratoObra->empresa->nome ?? '—' }}</span></td>
+                    <td colspan="2"><span class="label-sm">Empresa Contratada</span><span class="value-md text-primary">{{ $empresaContratada?->nome ?? '—' }}</span></td>
                     <td><span class="label-sm">Período Previsto</span><span class="value-md">{{ $obra->data_inicio ? $obra->data_inicio->format('d/m/Y') : '—' }} a {{ $obra->data_fim ? $obra->data_fim->format('d/m/Y') : '—' }}</span></td>
                 </tr>
             </table>

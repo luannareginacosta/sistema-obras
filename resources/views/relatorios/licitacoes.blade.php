@@ -66,7 +66,7 @@
                     <div class="col-md-5 d-flex gap-2 justify-content-end">
                         <button type="submit" onclick="document.getElementById('acao_input').value='visualizar'" class="btn btn-primary btn-sm px-4 shadow-sm" style="background-color: #1e40af; border:none;">Filtrar</button>
                         <button type="submit" onclick="document.getElementById('acao_input').value='excel'" class="btn btn-success btn-sm px-4 shadow-sm">Excel</button>
-                        <button type="button" onclick="window.print()" class="btn btn-dark btn-sm px-4 shadow-sm">PDF</button>
+                        <button type="submit" onclick="document.getElementById('acao_input').value='pdf'" class="btn btn-dark btn-sm px-4 shadow-sm">Baixar PDF</button>
                         <a href="{{ route('relatorios.licitacoes') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Limpar</a>
                     </div>
                 </div>
@@ -127,6 +127,7 @@
                 <table class="table-clean">
                     <thead>
                     <tr>
+                        <th class="no-print text-center" style="width: 70px;">Detalhes</th>
                         @if(in_array('numero', $colunasSelecionadas)) <th style="width: 80px;" class="text-center">Nº Licitação</th> @endif
                         @if(in_array('objeto', $colunasSelecionadas)) <th style="width: 200px;">Objeto</th> @endif
                         @if(in_array('modalidade', $colunasSelecionadas)) <th style="width: 100px;">Modalidade</th> @endif
@@ -140,8 +141,9 @@
                     <tbody>
                     @foreach($dadosFormatados as $d)
                         <tr>
+                            <td class="no-print text-center"><a href="{{ route('relatorios.licitacao.individual', $d->raw->id) }}" class="btn btn-sm btn-outline-primary">Ver</a></td>
                             @if(in_array('numero', $colunasSelecionadas)) <td class="text-center fw-bold text-primary">{{ $d->numero }}</td> @endif
-                            @if(in_array('objeto', $colunasSelecionadas)) <td style="font-size: 8px;">{{ $d->raw->objeto }}</td> @endif
+                            @if(in_array('objeto', $colunasSelecionadas)) <td style="font-size: 8px;">{{ $d->objeto }}</td> @endif
                             @if(in_array('modalidade', $colunasSelecionadas)) <td>{{ $d->modalidade }}</td> @endif
                             @if(in_array('data_abertura', $colunasSelecionadas)) <td class="text-center">{{ $d->data_abertura ? \Carbon\Carbon::parse($d->data_abertura)->format('d/m/Y') : '—' }}</td> @endif
                             @if(in_array('valor_estimado', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($d->valor_estimado, 2, ',', '.') }}</td> @endif
@@ -159,6 +161,7 @@
                     </tbody>
                     <tfoot class="fw-bold" style="border-top: 3px solid #1e40af; background: #f8fafc;">
                     <tr>
+                        <td class="no-print"></td>
                         <td colspan="{{ in_array('numero', $colunasSelecionadas) + in_array('objeto', $colunasSelecionadas) + in_array('modalidade', $colunasSelecionadas) + in_array('data_abertura', $colunasSelecionadas) }}" class="text-end text-primary" style="padding: 15px 4px;">TOTAIS CONSOLIDADOS:</td>
                         @if(in_array('valor_estimado', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_estimado'), 2, ',', '.') }}</td> @endif
                         @if(in_array('valor_homologado', $colunasSelecionadas)) <td class="text-end">R$ {{ number_format($dadosFormatados->sum('valor_homologado'), 2, ',', '.') }}</td> @endif

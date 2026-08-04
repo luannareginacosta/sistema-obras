@@ -43,7 +43,10 @@ class ConvenioController extends Controller
             $query->whereDate('vigencia_fim', '<=', $request->f_vig_fim);
         }
 
-        $convenios = $query->orderBy('created_at', 'desc')->get();
+        $convenios = $query
+            ->orderByDesc('vigencia_inicio')
+            ->orderByDesc('id')
+            ->get();
         $municipio = \App\Models\Municipio::first();
 
         // Mapeamento de situações (copie do seu index se houver mais itens)

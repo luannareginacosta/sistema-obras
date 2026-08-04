@@ -6,17 +6,21 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ObrasExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles
+class ObrasExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithEvents
 {
     protected $dados;
     protected $colunas;
+    protected $titulo;
 
-    public function __construct($dados, array $colunas)
+    public function __construct($dados, array $colunas, ?string $titulo = null)
     {
         $this->dados = $dados;
         $this->colunas = $colunas;
+        $this->titulo = $titulo;
     }
 
     public function collection()
@@ -26,7 +30,13 @@ class ObrasExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
 
     public function headings(): array
     {
-        // Pega os nomes amigáveis (Ex: 'Objeto', 'Valor Contratado')
+        if ($this->titulo) {
+            return [
+                [$this->titulo],
+                array_values($this->colunas),
+            ];
+        }
+
         return array_values($this->colunas);
     }
 
@@ -42,9 +52,32 @@ class ObrasExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
 
     public function styles(Worksheet $sheet)
     {
+        if ($this->titulo) {
+            return [
+                1 => ['font' => ['bold' => true, 'size' => 14]],
+                2 => ['font' => ['bold' => true]],
+            ];
+        }
+
         return [
-            // Deixa o cabeçalho em negrito
             1 => ['font' => ['bold' => true]],
+        ];
+    }
+
+    public function registerEvents(): array
+    {
+        if (!$this->titulo) {
+            return [];
+        }
+
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $ultimaColuna = $event->sheet->getDelegate()->getHighestColumn();
+                $event->sheet->mergeCells("A1:{$ultimaColuna}1");
+                $event->sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
+                $event->sheet->freezePane('A3');
+                $event->sheet->getDelegate()->setAutoFilter("A2:{$ultimaColuna}2");
+            },
         ];
     }
 }
