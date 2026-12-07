@@ -21,7 +21,7 @@
                         <span class="text-body fs-14 hover">Início</span>
                     </a>
                 </li>
-                <li class="breadcrumb-item"><a href="{{ route('consulta-geral.index', ['tipo' => $f['tipo']]) }}" class="text-body fs-14 text-decoration-none">{{ $tipoInfo['nome'] }}</a></li>
+                <li class="breadcrumb-item"><a href="{{ $voltar }}" class="text-body fs-14 text-decoration-none">{{ $tipoInfo['nome'] }}</a></li>
                 <li class="breadcrumb-item active" aria-current="page"><span class="text-secondary fs-14">{{ \Illuminate\Support\Str::limit($i['titulo'], 40) }}</span></li>
             </ol>
         </nav>
@@ -45,12 +45,12 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('consulta-geral.index', ['tipo' => $f['tipo']]) }}" class="btn btn-light border fw-medium d-flex align-items-center gap-1"><i class="ri-arrow-left-line"></i> Voltar</a>
+                    <a href="{{ $voltar }}" class="btn btn-light border fw-medium d-flex align-items-center gap-1"><i class="ri-arrow-left-line"></i> Voltar</a>
                     @if($i['cadastro'])
                         <a href="{{ $i['cadastro'] }}" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1"><i class="ri-edit-line"></i> Abrir cadastro</a>
                     @endif
                     @if($f['temObras'])
-                        <a href="{{ route('consulta-geral.relatorio', ['vinculo_tipo' => $f['tipo'], 'vinculo_id' => $i['id']]) }}" target="_blank" class="btn btn-primary text-white fw-medium d-flex align-items-center gap-1"><i class="ri-printer-line"></i> Imprimir</a>
+                        <a href="{{ route('consulta-geral.relatorio', array_merge(['vinculo_tipo' => $f['tipo'], 'vinculo_id' => $i['id']], array_intersect_key($vem, ['de' => 1, 'ate' => 1]))) }}" target="_blank" class="btn btn-primary text-white fw-medium d-flex align-items-center gap-1"><i class="ri-printer-line"></i> Imprimir</a>
                     @endif
                 </div>
             </div>
@@ -94,6 +94,16 @@
             <h4 class="mb-0 fs-18 fw-bold text-dark">O que está ligado {{ $f['artigo'] }} {{ mb_strtolower($f['tipoNome']) }}</h4>
         </div>
 
+        @if(! empty($vem['de']) || ! empty($vem['ate']))
+            <div class="ps-20 pe-20 pt-3">
+                <div class="alert alert-primary py-2 px-3 mb-0 fs-14 d-flex align-items-center gap-2">
+                    <i class="ri-filter-3-line"></i>
+                    Mostrando só o que aconteceu de {{ ! empty($vem['de']) ? \Illuminate\Support\Carbon::parse($vem['de'])->format('d/m/Y') : 'o início' }}
+                    até {{ ! empty($vem['ate']) ? \Illuminate\Support\Carbon::parse($vem['ate'])->format('d/m/Y') : 'hoje' }}, como na lista. Para ver tudo, limpe as datas abaixo.
+                </div>
+            </div>
+        @endif
+
         {{-- FILTROS DOS VÍNCULOS --}}
         <div class="p-20 pb-0">
             <div class="row g-3 align-items-end">
@@ -108,11 +118,11 @@
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
                     <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data início</label>
-                    <input type="date" id="cg-de" class="form-control shadow-none">
+                    <input type="date" id="cg-de" value="{{ $vem['de'] ?? '' }}" class="form-control shadow-none">
                 </div>
                 <div class="col-6 col-md-3 col-xl-2">
                     <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data fim</label>
-                    <input type="date" id="cg-ate" class="form-control shadow-none">
+                    <input type="date" id="cg-ate" value="{{ $vem['ate'] ?? '' }}" class="form-control shadow-none">
                 </div>
                 <div class="col-12 col-md-auto">
                     <button type="button" id="cg-limpar" class="btn btn-light border d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; border-radius: 8px;" title="Limpar filtros"><i class="ri-refresh-line"></i></button>
@@ -128,7 +138,7 @@
                         @forelse($h['itens'] as $x)
                             <div class="cg-item" data-data="{{ $x['data'] }}">
                                 <div class="min-w-0">
-                                    @php $link = array_key_exists('url', $x) ? $x['url'] : route('consulta-geral.ficha', [$x['tipo'], $x['id']]); @endphp
+                                    @php $link = array_key_exists('url', $x) ? $x['url'] : route('consulta-geral.ficha', array_merge(['tipo' => $x['tipo'], 'id' => $x['id']], $vem)); @endphp
                                     @if($link)<a href="{{ $link }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>@else<strong class="fs-14">{{ $x['titulo'] }}</strong>@endif
                                     <span class="fs-13 text-secondary ms-2"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($x['situacao']) }}"></span>{{ $x['situacao'] }}</span>
                                     @if($x['data'])<span class="fs-13 text-secondary ms-2">· {{ \Illuminate\Support\Carbon::parse($x['data'])->format('d/m/Y') }}</span>@endif
@@ -179,6 +189,7 @@
         });
     });
     de.addEventListener('change', aplicar); ate.addEventListener('change', aplicar);
+    aplicar(); // ja abre com o periodo que veio da lista
     document.getElementById('cg-limpar').addEventListener('click', function () {
         de.value = ''; ate.value = ''; document.querySelector('.cg-filtro-grupo[data-grupo=""]').click();
     });

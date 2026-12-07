@@ -37,13 +37,23 @@ class ConsultaGeralController extends Controller
         ]);
     }
 
-    public function ficha(string $tipo, int $id)
+    /** Filtros da lista que acompanham o usuario ate a ficha (e de volta). */
+    private const FILTROS_LISTA = ['lista', 'q', 'de', 'ate', 'situacao', 'secretaria', 'dinheiro', 'concedente', 'modalidade', 'pagamento'];
+
+    public function ficha(Request $request, string $tipo, int $id)
     {
+        $vem = array_filter($request->only(self::FILTROS_LISTA), fn ($v) => $v !== null && $v !== '');
         abort_unless(array_key_exists($tipo, ConsultaGeral::TIPOS), 404);
         $ficha = $this->consulta->ficha($tipo, $id);
         abort_unless($ficha, 404);
 
+        // Voltar: a lista de onde veio, com os mesmos filtros
+        $lista = array_key_exists($vem['lista'] ?? '', ConsultaGeral::TIPOS) ? $vem['lista'] : $ficha['tipo'];
+        $voltar = route('consulta-geral.index', array_merge(['tipo' => $lista], array_diff_key($vem, ['lista' => 1])));
+
         return view('consulta-geral.ficha', [
+            'vem' => $vem,
+            'voltar' => $voltar,
             'f' => $ficha,
             'etapas' => ConsultaGeral::ETAPAS,
         ]);

@@ -109,7 +109,7 @@
                     </thead>
                     <tbody>
                         @forelse($lista as $l)
-                            @php $url = route('consulta-geral.ficha', [$l['tipo'], $l['id']]); @endphp
+                            @php $url = route('consulta-geral.ficha', array_merge(['tipo' => $l['tipo'], 'id' => $l['id'], 'lista' => $tipo], array_filter(array_merge(['q' => $busca], $filtros), fn ($v) => $v !== ''))); @endphp
                             <tr class="cg-linha" onclick="window.location='{{ $url }}'">
                                 <td class="ps-20"><a href="{{ $url }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ \Illuminate\Support\Str::limit($l['titulo'], 70) }}</a></td>
                                 <td class="fs-13 text-secondary">{{ \Illuminate\Support\Str::limit($l['sub'], 55) ?: '—' }}</td>
