@@ -4,6 +4,7 @@
 @section('content')
 @include('consulta-geral._estilo')
 
+@php $comPeriodo = ($filtros['de'] ?? '') !== '' || ($filtros['ate'] ?? '') !== ''; @endphp
 <div class="main-content-container overflow-hidden">
     {{-- CABEÇALHO E CAMINHO --}}
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 mt-1">
@@ -95,6 +96,14 @@
             </div>
         </form>
 
+        @if($comPeriodo)
+            <div class="ps-20 pe-20 pb-3">
+                <div class="alert alert-primary py-2 px-3 mb-0 fs-14 d-flex align-items-center gap-2">
+                    <i class="ri-information-line"></i>
+                    Aparecem os itens que tiveram algum movimento no período (medição, pagamento, aditivo, contrato…), mesmo que tenham começado antes. A coluna "O que aconteceu no período" mostra o quê.
+                </div>
+            </div>
+        @endif
         <div class="default-table-area mx-minus-1">
             <div class="table-responsive">
                 <table class="table align-middle w-100 mb-0">
@@ -103,6 +112,9 @@
                             <th scope="col" class="fw-medium ps-20 text-secondary fs-12 text-uppercase">Nome</th>
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">Detalhe</th>
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase text-nowrap">{{ \App\Services\ConsultaGeral::ROTULO_DATA[$tipo] }}</th>
+                            @if($comPeriodo)
+                                <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">O que aconteceu no período</th>
+                            @endif
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">Situação</th>
                             <th scope="col" class="fw-medium text-end text-secondary fs-12 text-uppercase">Valor</th>
                             <th scope="col" class="fw-medium text-end pe-20 text-secondary fs-12 text-uppercase">Vínculos</th>
@@ -115,6 +127,18 @@
                                 <td class="ps-20"><a href="{{ $url }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ \Illuminate\Support\Str::limit($l['titulo'], 70) }}</a></td>
                                 <td class="fs-13 text-secondary">{{ \Illuminate\Support\Str::limit($l['sub'], 55) ?: '—' }}</td>
                                 <td class="fs-13 text-nowrap text-dark">{{ $l['data'] ? \Illuminate\Support\Carbon::parse($l['data'])->format('d/m/Y') : '—' }}</td>
+                                @if($comPeriodo)
+                                    <td class="fs-13" style="min-width: 240px;">
+                                        @forelse(array_slice($l['noPeriodo'] ?? [], -3) as $e)
+                                            <div class="text-dark"><span class="text-secondary">{{ $e['data']->format('d/m') }}</span> · {{ \Illuminate\Support\Str::limit($e['texto'], 48) }}</div>
+                                        @empty
+                                            <span class="text-secondary">—</span>
+                                        @endforelse
+                                        @if(count($l['noPeriodo'] ?? []) > 3)
+                                            <div class="text-primary fs-12">+ {{ count($l['noPeriodo']) - 3 }} no período</div>
+                                        @endif
+                                    </td>
+                                @endif
                                 <td class="fs-13 text-nowrap"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($l['situacao']) }}"></span>{{ $l['situacao'] }}</td>
                                 <td class="text-end fs-14 fw-medium text-dark text-nowrap">{{ \App\Services\ConsultaGeral::dinheiro($l['valor']) }}</td>
                                 <td class="text-end pe-20">
@@ -123,7 +147,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="text-center text-secondary py-5">
+                                <td colspan="{{ $comPeriodo ? 7 : 6 }}" class="text-center text-secondary py-5">
                                     <i class="ri-inbox-line fs-24 d-block mb-1"></i>
                                     {{ ($busca !== '' || array_filter($filtros)) ? 'Nada encontrado com esses filtros.' : 'Ainda não há ' . mb_strtolower($tipos[$tipo]['nome']) . ' cadastrados.' }}
                                 </td>
