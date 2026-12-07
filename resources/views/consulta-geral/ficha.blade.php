@@ -128,7 +128,8 @@
                         @forelse($h['itens'] as $x)
                             <div class="cg-item" data-data="{{ $x['data'] }}">
                                 <div class="min-w-0">
-                                    <a href="{{ route('consulta-geral.ficha', [$x['tipo'], $x['id']]) }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>
+                                    @php $link = array_key_exists('url', $x) ? $x['url'] : route('consulta-geral.ficha', [$x['tipo'], $x['id']]); @endphp
+                                    @if($link)<a href="{{ $link }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>@else<strong class="fs-14">{{ $x['titulo'] }}</strong>@endif
                                     <span class="fs-13 text-secondary ms-2"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($x['situacao']) }}"></span>{{ $x['situacao'] }}</span>
                                     @if($x['data'])<span class="fs-13 text-secondary ms-2">· {{ \Illuminate\Support\Carbon::parse($x['data'])->format('d/m/Y') }}</span>@endif
                                 </div>

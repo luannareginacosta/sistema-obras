@@ -108,7 +108,7 @@ class ConsultaGeral
                 return $q->orderBy('objeto');
 
             case 'convenio':
-                $q = Convenio::with('concedente');
+                $q = Convenio::with(['concedente', 'aditivos']);
                 if ($b !== '') {
                     $q->where(fn ($w) => $w->where('numero', 'like', $like)
                         ->orWhere('objeto_resumido', 'like', $like)
@@ -325,6 +325,19 @@ class ConsultaGeral
         if ($tipo !== 'contrato') {
             $historia[] = $this->pergunta('Empresa contratada', $contratos->map(fn ($c) => $this->linhaContrato($c)), 'Ainda não tem empresa contratada');
         }
+        // Aditivos: dos contratos e dos convenios ligados (e do proprio item, se for contrato ou convenio)
+        if ($tipo !== 'medicao') {
+            $ctsAd = $tipo === 'contrato' ? collect([$item])->merge($contratos) : $contratos;
+            $cvsAd = $tipo === 'convenio' ? collect([$item])->merge($convenios) : $convenios;
+            $aditivos = collect();
+            foreach ($ctsAd->unique('id') as $c) {
+                foreach ($c->aditivos()->get() as $ad) $aditivos->push($this->linhaAditivo($ad, 'contrato', $c));
+            }
+            foreach ($cvsAd->unique('id') as $c) {
+                foreach ($c->aditivos()->get() as $ad) $aditivos->push($this->linhaAditivo($ad, 'convenio', $c));
+            }
+            $historia[] = $this->pergunta('Aditivos', $aditivos->sortBy('data'), 'Nenhum aditivo');
+        }
         if ($tipo !== 'medicao') {
             $historia[] = $this->pergunta('Medições e pagamentos', $medicoes->map(fn ($m) => $this->linhaMedicao($m)), 'Nenhuma medição ainda');
         }
@@ -440,7 +453,7 @@ class ConsultaGeral
     private function rotuloValor(string $tipo): string
     {
         return [
-            'obra' => 'Valor da obra', 'projeto' => 'Valor previsto', 'convenio' => 'Valor do convênio',
+            'obra' => 'Valor da obra', 'projeto' => 'Valor previsto', 'convenio' => 'Valor do convênio (com aditivos)',
             'licitacao' => 'Valor da licitação', 'contrato' => 'Valor do contrato', 'medicao' => 'Valor da medição',
         ][$tipo];
     }
@@ -460,7 +473,7 @@ class ConsultaGeral
 
         switch ($tipo) {
             case 'convenio':
-                $itens = $q->with(['concedente', 'obras.medicoes.pagamentos'])->get();
+                $itens = $q->with(['concedente', 'obras.medicoes.pagamentos', 'aditivos'])->get();
                 $linhas = $itens->map(function ($c) use ($R, $d) {
                     $pago = (float) $c->obras->flatMap->medicoes->sum(fn ($m) => $m->pagamentos->sum('valor_pago'));
                     return ['_pago' => $pago, 'cols' => [
@@ -469,18 +482,19 @@ class ConsultaGeral
                         $this->linhaConvenio($c)['situacao'],
                         $d($c->vigencia_inicio) . ' a ' . $d($c->vigencia_fim),
                         $c->obras->pluck('objeto')->map(fn ($o) => \Illuminate\Support\Str::limit($o, 60))->implode('; ') ?: 'Nenhuma obra ligada',
-                        $R($c->valor_global), $R($c->valor_repasse), $R($c->contrapartida), $R($pago),
-                    ]];
+                        $this->textoAditivos($c->aditivos),
+                        $R($c->valor_global), $R($this->valorConvenio($c)), $R($c->valor_repasse), $R($c->contrapartida), $R($pago),
+                    ], '_ef' => $this->valorConvenio($c)];
                 });
                 return [
                     'titulo' => 'Relatório de convênios',
                     'subtitulo' => 'Cada convênio com quem paga, a vigência, as obras ligadas e o que já foi pago nelas',
-                    'colunas' => ['Convênio' => 0, 'Quem paga' => 0, 'Situação' => 0, 'Vigência' => 0, 'Obras ligadas' => 0, 'Valor global' => 1, 'Repasse' => 1, 'Contrapartida' => 1, 'Já pago nas obras' => 1],
+                    'colunas' => ['Convênio' => 0, 'Quem paga' => 0, 'Situação' => 0, 'Vigência' => 0, 'Obras ligadas' => 0, 'Aditivos' => 0, 'Valor global' => 1, 'Com aditivos' => 1, 'Repasse' => 1, 'Contrapartida' => 1, 'Já pago nas obras' => 1],
                     'linhas' => $linhas->pluck('cols')->all(),
-                    'totais' => [5 => $R($itens->sum('valor_global')), 6 => $R($itens->sum('valor_repasse')), 7 => $R($itens->sum('contrapartida')), 8 => $R($linhas->sum('_pago'))],
+                    'totais' => [6 => $R($itens->sum('valor_global')), 7 => $R($linhas->sum('_ef')), 8 => $R($itens->sum('valor_repasse')), 9 => $R($itens->sum('contrapartida')), 10 => $R($linhas->sum('_pago'))],
                     'resumo' => [
                         ['rotulo' => 'Convênios', 'valor' => (string) $itens->count()],
-                        ['rotulo' => 'Valor global', 'valor' => $R($itens->sum('valor_global'))],
+                        ['rotulo' => 'Valor com aditivos', 'valor' => $R($linhas->sum('_ef'))],
                         ['rotulo' => 'Repasse', 'valor' => $R($itens->sum('valor_repasse'))],
                         ['rotulo' => 'Contrapartida', 'valor' => $R($itens->sum('contrapartida'))],
                         ['rotulo' => 'Já pago nas obras', 'valor' => $R($linhas->sum('_pago'))],
@@ -519,7 +533,7 @@ class ConsultaGeral
                 ];
 
             case 'contrato':
-                $itens = $q->with(['obra', 'empresaParticipante.agente', 'medicoes.pagamentos'])->get();
+                $itens = $q->with(['obra', 'empresaParticipante.agente', 'medicoes.pagamentos', 'aditivos'])->get();
                 $linhas = $itens->map(function ($c) use ($R, $d) {
                     $valor = $this->valorContrato($c);
                     $medido = (float) $c->medicoes->sum('valor_medicao');
@@ -530,19 +544,20 @@ class ConsultaGeral
                         \Illuminate\Support\Str::limit((string) $c->obra?->objeto, 70) ?: '—',
                         $this->linhaContrato($c)['situacao'],
                         $d($c->data_inicio) . ' a ' . $d($c->data_fim),
+                        $this->textoAditivos($c->aditivos),
                         $R($valor), $R($medido), $R($pago), $R(max(0, $valor - $pago)),
-                    ]];
+                    ], '_ad' => (float) $c->aditivos->sum(fn ($a) => $this->valorAditivo($a)), '_qad' => $c->aditivos->count()];
                 });
                 return [
                     'titulo' => 'Relatório de contratos',
                     'subtitulo' => 'Cada contrato com a empresa, a obra, a vigência e quanto já foi medido e pago',
-                    'colunas' => ['Empresa' => 0, 'Contrato' => 0, 'Obra' => 0, 'Situação' => 0, 'Vigência' => 0, 'Valor' => 1, 'Medido' => 1, 'Pago' => 1, 'Falta pagar' => 1],
+                    'colunas' => ['Empresa' => 0, 'Contrato' => 0, 'Obra' => 0, 'Situação' => 0, 'Vigência' => 0, 'Aditivos' => 0, 'Valor' => 1, 'Medido' => 1, 'Pago' => 1, 'Falta pagar' => 1],
                     'linhas' => $linhas->pluck('cols')->all(),
-                    'totais' => [5 => $R($linhas->sum('_v')), 6 => $R($linhas->sum('_m')), 7 => $R($linhas->sum('_p')), 8 => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
+                    'totais' => [6 => $R($linhas->sum('_v')), 7 => $R($linhas->sum('_m')), 8 => $R($linhas->sum('_p')), 9 => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
                     'resumo' => [
                         ['rotulo' => 'Contratos', 'valor' => (string) $itens->count()],
                         ['rotulo' => 'Valor contratado', 'valor' => $R($linhas->sum('_v'))],
-                        ['rotulo' => 'Medido', 'valor' => $R($linhas->sum('_m'))],
+                        ['rotulo' => 'Aditivos', 'valor' => $linhas->sum('_qad') . ' · ' . $R($linhas->sum('_ad'))],
                         ['rotulo' => 'Pago', 'valor' => $R($linhas->sum('_p'))],
                         ['rotulo' => 'Falta pagar', 'valor' => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
                     ],
@@ -595,93 +610,217 @@ class ConsultaGeral
         }
     }
 
+    /* ===================== LINHA DO TEMPO (ANDAMENTO) ===================== */
+
     /**
-     * Linha do tempo do relatorio: o que aconteceu com essas obras, em ordem de data.
-     * $tipos limita os acontecimentos (ex.: aba de medicoes so mostra medicoes e pagamentos).
-     * Com periodo, so o que caiu dentro dele; sem periodo, os ultimos $limite.
-     * Devolve ['eventos' => [...], 'cortados' => int].
+     * O andamento de uma obra, do primeiro registro ao ultimo, como uma pessoa que analisa o caso:
+     * cada acontecimento em ordem de data, quanto tempo passou entre um e outro,
+     * acumulado medido/pago, o que foi lancado com atraso e os alertas (o que esta pendente ou errado).
+     * Devolve ['obra' => linha, 'eventos' => [...], 'alertas' => [...], 'prazos' => [...], 'numeros' => [...]].
      */
-    public function linhaDoTempo(array $obraIds, ?array $tipos = null, ?string $de = null, ?string $ate = null, int $limite = 60): array
+    public function andamentoObra(Obra $o, ?string $de = null, ?string $ate = null): array
     {
-        $quer = fn ($t) => $tipos === null || in_array($t, $tipos, true);
-        $ev = collect();
-        $add = function ($data, string $tipo, string $texto, ?float $valor = null, string $obra = '') use (&$ev, $de, $ate) {
-            if (! $data) return;
-            $d = \Illuminate\Support\Carbon::parse($data);
-            if ($de && $d->lt(\Illuminate\Support\Carbon::parse($de)->startOfDay())) return;
-            if ($ate && $d->gt(\Illuminate\Support\Carbon::parse($ate)->endOfDay())) return;
-            $ev->push(['data' => $d, 'tipo' => $tipo, 'texto' => $texto, 'valor' => $valor, 'obra' => $obra]);
+        $C = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d) : null;
+        $hoje = now()->startOfDay();
+        $ev = [];
+        $add = function ($data, string $tipo, string $texto, ?string $detalhe = null, ?float $valor = null, $cadastro = null) use (&$ev, $C) {
+            $d = $C($data);
+            if (! $d) return;
+            $ev[] = ['data' => $d, 'tipo' => $tipo, 'texto' => $texto, 'detalhe' => $detalhe, 'valor' => $valor, 'cadastro' => $C($cadastro)];
         };
-        if (! $obraIds) return ['eventos' => [], 'cortados' => 0];
 
-        $obras = Obra::with(['convenio', 'licitacao'])->whereIn('id', $obraIds)->get();
-        $nome = fn ($o) => \Illuminate\Support\Str::limit((string) ($o?->objeto), 70);
+        $o->loadMissing(['convenio.concedente', 'convenio.aditivos', 'licitacao', 'secretaria']);
+        $projeto = $o->VProjeto === 'S';
+        $add($o->created_at, 'cadastro', ($projeto ? 'Projeto' : 'Obra') . ' cadastrado no sistema', $o->secretaria?->nome);
+        $add($o->data_inicio, 'obra', 'Início da obra', null, null, $o->created_at);
 
-        foreach ($obras as $o) {
-            if ($quer('obra')) $add($o->data_inicio, 'obra', ($o->VProjeto === 'S' ? 'Projeto' : 'Obra') . ' começou', null, $nome($o));
-            if ($quer('obra') && str_contains(mb_strtolower((string) $o->situacao), 'conclu')) $add($o->data_fim, 'obra', 'Obra concluída', null, $nome($o));
-        }
-        if ($quer('convenio')) {
-            foreach ($obras->pluck('convenio')->filter()->unique('id') as $c) {
-                $add($c->vigencia_inicio, 'convenio', $this->linhaConvenio($c)['titulo'] . ' começou a valer', (float) $c->valor_global);
-                foreach ($c->aditivos()->get() as $ad) {
-                    $add($ad->data_assinatura, 'convenio', 'Aditivo do ' . $this->linhaConvenio($c)['titulo'], null);
-                }
-            }
-        }
-        if ($quer('licitacao')) {
-            foreach ($obras->pluck('licitacao')->filter()->unique('id') as $l) {
-                $t = $this->linhaLicitacao($l)['titulo'];
-                $add($l->data_abertura, 'licitacao', 'Abertura da ' . $t, (float) $l->valor_estimado);
-                $add($l->data_homologacao, 'licitacao', 'Homologação da ' . $t, (float) $l->valor_homologado);
+        // Convenio
+        if ($c = $o->convenio) {
+            $t = $this->linhaConvenio($c)['titulo'];
+            $add($c->vigencia_inicio, 'convenio', $t . ' passou a valer', trim(($c->concedente?->descricao ?: '') . ($c->vigencia_fim ? ' · vigência até ' . $c->vigencia_fim->format('d/m/Y') : ''), ' ·'), (float) $c->valor_global, $c->created_at);
+            foreach ($c->aditivos as $ad) {
+                $l = $this->linhaAditivo($ad, 'convenio', $c);
+                $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', $l['titulo'], $ad->novo_vigencia_fim ? 'Vigência passou para ' . $ad->novo_vigencia_fim->format('d/m/Y') : null, $l['valor'] ?: null, $ad->created_at);
             }
         }
 
-        $lics = $obras->pluck('licitacao_id')->filter()->unique();
-        $contratos = Contrato::with(['obra', 'empresaParticipante.agente', 'aditivos', 'medicoes.pagamentos', 'medicoes.obra'])
-            ->where(function ($w) use ($obraIds, $lics) {
-                $w->whereIn('obra_id', $obraIds);
-                if ($lics->isNotEmpty()) $w->orWhere(fn ($x) => $x->whereNull('obra_id')->whereIn('licitacao_id', $lics));
+        // Licitacao
+        if ($l = $o->licitacao) {
+            $t = $this->linhaLicitacao($l)['titulo'];
+            $add($l->data_abertura, 'licitacao', 'Abertura da ' . $t, \Illuminate\Support\Str::limit((string) $l->objeto, 120) ?: null, (float) $l->valor_estimado ?: null, $l->created_at);
+            $add($l->data_homologacao, 'licitacao', 'Homologação da ' . $t, null, (float) $l->valor_homologado ?: null);
+        }
+
+        // Contratos (da obra, ou da licitacao sem obra definida), aditivos, ordens de servico
+        $cts = Contrato::with(['empresaParticipante.agente', 'aditivos', 'medicoes.pagamentos'])
+            ->where(function ($w) use ($o) {
+                $w->where('obra_id', $o->id);
+                if ($o->licitacao_id) $w->orWhere(fn ($x) => $x->whereNull('obra_id')->where('licitacao_id', $o->licitacao_id));
             })->get();
-        $medicoes = Medicao::with(['obra', 'pagamentos'])->whereIn('obra_id', $obraIds)->get()
-            ->merge($contratos->flatMap->medicoes)->unique('id');
-
-        foreach ($contratos as $c) {
-            $empresa = $this->nomeEmpresa($c) ?: 'empresa';
-            if ($quer('contrato')) $add($c->data_inicio, 'contrato', 'Contrato ' . ($c->numero ?: '#' . $c->id) . ' assinado com ' . $empresa, $this->valorContrato($c), $nome($c->obra));
-            if ($quer('aditivo')) {
-                foreach ($c->aditivos as $ad) {
-                    $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', 'Aditivo ' . ($ad->numero ?: '') . ' do contrato ' . ($c->numero ?: '#' . $c->id) . ($ad->tipo ? ' (' . $ad->tipo . ')' : ''),
-                        (float) $ad->acrescimo_global > 0 ? (float) $ad->acrescimo_global : null, $nome($c->obra));
-                }
+        $contratado = (float) $cts->sum(fn ($c) => $this->valorContrato($c));
+        $fimContrato = null;
+        foreach ($cts as $c) {
+            $num = $c->numero ?: '#' . $c->id;
+            $add($c->data_inicio ?: $c->created_at, 'contrato', 'Contrato ' . $num . ' assinado com ' . ($this->nomeEmpresa($c) ?: 'a empresa'),
+                $c->data_fim ? 'Prazo até ' . $c->data_fim->format('d/m/Y') : null, $this->valorContrato($c), $c->created_at);
+            $fim = $c->data_fim;
+            foreach ($c->aditivos->sortBy(fn ($a) => ($a->data_assinatura ?: $a->created_at)?->format('Y-m-d')) as $ad) {
+                $l = $this->linhaAditivo($ad, 'contrato', $c);
+                $det = [];
+                if ($ad->novo_vigencia_fim) { $det[] = 'prazo passou para ' . $ad->novo_vigencia_fim->format('d/m/Y'); $fim = $ad->novo_vigencia_fim; }
+                if ($ad->novo_prazo_dias) $det[] = '+' . $ad->novo_prazo_dias . ' dias de prazo';
+                if ($ad->justificativa) $det[] = \Illuminate\Support\Str::limit((string) $ad->justificativa, 100);
+                $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', $l['titulo'], $det ? ucfirst(implode(' · ', $det)) : null, $l['valor'] ?: null, $ad->created_at);
             }
+            if ($fim && (! $fimContrato || $fim->gt($fimContrato))) $fimContrato = $fim;
         }
-        foreach ($medicoes as $m) {
+        try {
+            foreach (\App\Models\OrdemServico::where('obra_id', $o->id)->get() as $os) {
+                $add($os->created_at, 'os', 'Ordem de serviço emitida', \Illuminate\Support\Str::limit((string) $os->descricao, 100) ?: null, (float) ($os->valor_contratado ?: $os->valor_estimado) ?: null);
+            }
+        } catch (\Throwable $e) {}
+
+        // Medicoes e pagamentos, com acumulado
+        $meds = Medicao::with('pagamentos')->where('obra_id', $o->id)->get()
+            ->merge($cts->flatMap->medicoes)->unique('id')
+            ->sortBy(fn ($m) => ($C($m->data_fim) ?: $C($m->data_inicio) ?: $C($m->created_at))?->format('Y-m-d') . sprintf('%08d', (int) $m->numero));
+        $acumMedido = 0.0;
+        $alertas = [];
+        foreach ($meds as $m) {
+            $dataMed = $m->data_fim ?: ($m->data_inicio ?: $m->created_at);
+            $acumMedido += (float) $m->valor_medicao;
+            $pct = $contratado > 0 ? ' · acumulado ' . number_format($acumMedido / $contratado * 100, 1, ',', '.') . '% do contrato' : '';
+            $periodo = $m->data_inicio ? 'Período ' . $m->data_inicio->format('d/m/Y') . ($m->data_fim ? ' a ' . $m->data_fim->format('d/m/Y') : '') : null;
             $t = $this->linhaMedicao($m)['titulo'];
-            if ($quer('medicao')) $add($m->data_fim ?: ($m->data_inicio ?: $m->created_at), 'medicao', $t . ' lançada', (float) $m->valor_medicao, $nome($m->obra));
-            if ($quer('pagamento')) {
-                foreach ($m->pagamentos as $p) {
-                    $add($p->data_pagamento ?: $p->created_at, 'pagamento', 'Pagamento da ' . $t, (float) $p->valor_pago, $nome($m->obra));
-                }
+            $add($dataMed, 'medicao', $t . ' lançada', trim(($periodo ?: '') . $pct, ' ·'), (float) $m->valor_medicao, $m->created_at);
+            $pagoMed = 0.0;
+            foreach ($m->pagamentos as $p) {
+                $pagoMed += (float) $p->valor_pago;
+                $dPag = $C($p->data_pagamento ?: $p->created_at);
+                $espera = ($dPag && $C($dataMed)) ? (int) $C($dataMed)->diffInDays($dPag, false) : null;
+                $add($dPag, 'pagamento', 'Pagamento da ' . $t, $espera !== null && $espera >= 0 ? $espera . ' dias depois da medição' : null, (float) $p->valor_pago, $p->created_at);
+            }
+            $falta = (float) $m->valor_medicao - $pagoMed;
+            if ($falta > 0.009 && $C($dataMed)) {
+                $dias = (int) $C($dataMed)->diffInDays($hoje);
+                $alertas[] = ['nivel' => $dias > 60 ? 'alto' : 'medio', 'texto' => $t . ': ' . self::dinheiro($falta) . ' sem pagamento há ' . $dias . ' dias'];
             }
         }
 
-        $ordenado = $ev->sortByDesc(fn ($e) => $e['data']->format('Y-m-d'))->values();
-        $cortados = max(0, $ordenado->count() - $limite);
-        return ['eventos' => $ordenado->take($limite)->all(), 'cortados' => $cortados];
+        // Registros do historico do sistema (tabela timeline), quando houver
+        try {
+            $vinc = [['obra', 'Obra', 'obras', Obra::class], [$o->id]];
+            $reg = \App\Models\Timeline::with('usuario')->whereIn('vinculo_tipo', $vinc[0])->where('vinculo_id', $o->id)->get();
+            foreach ($reg as $r) {
+                $add($r->created_at, 'registro', ucfirst((string) $r->acao) ?: 'Registro', trim(\Illuminate\Support\Str::limit((string) $r->descricao, 140) . ($r->usuario ? ' · por ' . $r->usuario->name : ''), ' ·'));
+            }
+        } catch (\Throwable $e) {}
+
+        $sit = mb_strtolower((string) $o->situacao);
+        $concluida = str_contains($sit, 'conclu');
+        if ($concluida) $add($o->data_fim ?: $o->updated_at, 'conclusao', 'Obra concluída');
+
+        // Ordena: data; no mesmo dia, a ordem natural das etapas
+        $ordemTipo = ['cadastro' => 0, 'convenio' => 1, 'licitacao' => 2, 'contrato' => 3, 'os' => 4, 'obra' => 5, 'aditivo' => 6, 'medicao' => 7, 'pagamento' => 8, 'registro' => 9, 'conclusao' => 10];
+        usort($ev, fn ($a, $b) => [$a['data']->format('Y-m-d'), $ordemTipo[$a['tipo']] ?? 9] <=> [$b['data']->format('Y-m-d'), $ordemTipo[$b['tipo']] ?? 9]);
+
+        // Tempo entre um passo e outro, e lancamento atrasado
+        $anterior = null;
+        foreach ($ev as $i => $e) {
+            $ev[$i]['intervalo'] = $anterior ? (int) $anterior->diffInDays($e['data']) : null;
+            $ev[$i]['atraso'] = ($e['cadastro'] && $e['cadastro']->gt($e['data'])) ? (int) $e['data']->diffInDays($e['cadastro']) : 0;
+            $anterior = $e['data'];
+        }
+        $ultimo = $ev ? end($ev)['data'] : null;
+
+        // Alertas de quem analisa
+        $pago = (float) $meds->sum(fn ($m) => $m->pagamentos->sum('valor_pago'));
+        if (! $concluida && $fimContrato && $fimContrato->lt($hoje)) {
+            $alertas[] = ['nivel' => 'alto', 'texto' => 'O prazo do contrato terminou em ' . $fimContrato->format('d/m/Y') . ' e a obra não está concluída'];
+        }
+        if (! $concluida && $o->convenio?->vigencia_fim) {
+            $fimConv = $o->convenio->aditivos->pluck('novo_vigencia_fim')->filter()->push($o->convenio->vigencia_fim)->max();
+            if ($fimConv->lt($hoje)) $alertas[] = ['nivel' => 'alto', 'texto' => 'A vigência do convênio terminou em ' . $fimConv->format('d/m/Y')];
+            elseif ($hoje->diffInDays($fimConv) <= 60) $alertas[] = ['nivel' => 'medio', 'texto' => 'A vigência do convênio termina em ' . $fimConv->format('d/m/Y') . ' (' . $hoje->diffInDays($fimConv) . ' dias)'];
+        }
+        if (! $concluida && $ultimo && $ultimo->diffInDays($hoje) > 90) {
+            $alertas[] = ['nivel' => 'medio', 'texto' => 'Sem nenhum movimento há ' . (int) $ultimo->diffInDays($hoje) . ' dias'];
+        }
+        if (str_contains($sit, 'paralis')) $alertas[] = ['nivel' => 'alto', 'texto' => 'Obra paralisada'];
+        if ($contratado > 0 && $acumMedido > $contratado + 0.009) {
+            $alertas[] = ['nivel' => 'alto', 'texto' => 'Já foi medido mais que o valor do contrato (' . self::dinheiro($acumMedido) . ' de ' . self::dinheiro($contratado) . ')'];
+        }
+        if (! $projeto && ! $concluida && $cts->isEmpty() && (str_contains($sit, 'execu') || $meds->isNotEmpty())) {
+            $alertas[] = ['nivel' => 'medio', 'texto' => 'Obra em execução sem contrato cadastrado'];
+        }
+        $atrasados = collect($ev)->filter(fn ($e) => $e['atraso'] > 30)->count();
+        if ($atrasados) $alertas[] = ['nivel' => 'baixo', 'texto' => $atrasados . ($atrasados > 1 ? ' registros foram lançados' : ' registro foi lançado') . ' no sistema mais de 30 dias depois do fato'];
+
+        // Prazos que ainda vem
+        $prazos = [];
+        if ($fimContrato && $fimContrato->gte($hoje) && ! $concluida) $prazos[] = 'Prazo do contrato: ' . $fimContrato->format('d/m/Y') . ' (faltam ' . $hoje->diffInDays($fimContrato) . ' dias)';
+        if ($o->convenio?->vigencia_fim && ! $concluida) {
+            $fimConv = $o->convenio->aditivos->pluck('novo_vigencia_fim')->filter()->push($o->convenio->vigencia_fim)->max();
+            if ($fimConv->gte($hoje)) $prazos[] = 'Vigência do convênio: ' . $fimConv->format('d/m/Y') . ' (faltam ' . $hoje->diffInDays($fimConv) . ' dias)';
+        }
+
+        $primeiro = $ev ? $ev[0]['data'] : null;
+        $numeros = [
+            'Primeiro registro' => $primeiro ? $primeiro->format('d/m/Y') : '—',
+            'Tempo até hoje' => $primeiro ? (int) $primeiro->diffInDays($concluida && $ultimo ? $ultimo : $hoje) . ' dias' . ($concluida ? ' (até concluir)' : '') : '—',
+            'Medido' => self::dinheiro($acumMedido) . ($contratado > 0 ? ' (' . number_format($acumMedido / $contratado * 100, 1, ',', '.') . '%)' : ''),
+            'Pago' => self::dinheiro($pago) . ($acumMedido > 0 ? ' (' . number_format($pago / $acumMedido * 100, 1, ',', '.') . '% do medido)' : ''),
+        ];
+
+        // Periodo escolhido: mostra so o que caiu nele (alertas continuam)
+        if ($de || $ate) {
+            $ev = array_values(array_filter($ev, fn ($e) => (! $de || $e['data']->gte($C($de)->startOfDay())) && (! $ate || $e['data']->lte($C($ate)->endOfDay()))));
+        }
+
+        $ordemNivel = ['alto' => 0, 'medio' => 1, 'baixo' => 2];
+        usort($alertas, fn ($a, $b) => $ordemNivel[$a['nivel']] <=> $ordemNivel[$b['nivel']]);
+
+        return ['obra' => $this->linhaObra($o), 'eventos' => $ev, 'alertas' => $alertas, 'prazos' => $prazos, 'numeros' => $numeros];
+    }
+
+    /** Andamento de varias obras (uma historia por obra). */
+    public function andamentos(array $obraIds, ?string $de = null, ?string $ate = null): array
+    {
+        if (! $obraIds) return [];
+        return Obra::whereIn('id', $obraIds)->orderBy('objeto')->get()
+            ->map(fn ($o) => $this->andamentoObra($o, $de, $ate))->all();
+    }
+
+    /**
+     * Linha do tempo unica (varias obras misturadas), em ordem de data, so dos tipos pedidos.
+     * Usada nos relatorios de convenios, licitacoes, contratos e medicoes.
+     */
+    public function linhaDoTempo(array $obraIds, ?array $tipos = null, ?string $de = null, ?string $ate = null): array
+    {
+        $todos = collect($this->andamentos($obraIds, $de, $ate))->flatMap(function ($a) use ($tipos) {
+            return collect($a['eventos'])
+                ->filter(fn ($e) => $tipos === null || in_array($e['tipo'], $tipos, true))
+                ->map(fn ($e) => $e + ['obraNome' => \Illuminate\Support\Str::limit($a['obra']['titulo'], 70)]);
+        })->sortBy(fn ($e) => $e['data']->format('Y-m-d'))->values();
+        $anterior = null;
+        return $todos->map(function ($e) use (&$anterior) {
+            $e['intervalo'] = $anterior ? (int) $anterior->diffInDays($e['data']) : null;
+            $anterior = $e['data'];
+            return $e;
+        })->all();
     }
 
     /** Obras do relatorio: as obras (e projetos) com esses ids, com tudo o que precisa para imprimir. */
     public function obrasDoRelatorio(array $ids): Collection
     {
-        $q = Obra::with(['secretaria', 'tipoObra', 'fonteRecurso', 'convenio.concedente', 'licitacao',
-            'contratos.empresaParticipante.agente', 'medicoes.pagamentos'])
+        $q = Obra::with(['secretaria', 'tipoObra', 'fonteRecurso', 'convenio.concedente', 'convenio.aditivos', 'licitacao',
+            'contratos.empresaParticipante.agente', 'contratos.aditivos', 'medicoes.pagamentos'])
             ->whereIn('id', $ids ?: [0]);
 
         $obras = $q->orderBy('objeto')->get();
 
         // Contratos da licitacao sem obra definida tambem contam para a obra
-        $semObra = Contrato::with(['empresaParticipante.agente', 'medicoes.pagamentos'])
+        $semObra = Contrato::with(['empresaParticipante.agente', 'medicoes.pagamentos', 'aditivos'])
             ->whereNull('obra_id')->whereIn('licitacao_id', $obras->pluck('licitacao_id')->filter()->unique())
             ->get()->groupBy('licitacao_id');
 
@@ -717,6 +856,9 @@ class ConsultaGeral
                 'licitacao' => $lic ? $this->linhaLicitacao($lic)['titulo'] : null,
                 'empresa' => $empresa ?: null,
                 'contratos' => $cts->map(fn ($c) => $this->linhaContrato($c))->values()->all(),
+                'aditivos' => $cts->flatMap(fn ($c) => $c->aditivos->map(fn ($a) => $this->linhaAditivo($a, 'contrato', $c)))
+                    ->merge($conv ? $conv->aditivos->map(fn ($a) => $this->linhaAditivo($a, 'convenio', $conv)) : [])
+                    ->sortBy('data')->values()->all(),
                 'medicoes' => $meds->sortBy('numero')->map(fn ($m) => $this->linhaMedicao($m))->values()->all(),
             ];
         });
@@ -760,7 +902,7 @@ class ConsultaGeral
             'titulo' => 'Convênio ' . ($c->numero ?: '#' . $c->id),
             'sub' => $c->concedente?->descricao ?: ($c->objeto_resumido ?: ''),
             'situacao' => $c->situacao ?: ($c->vigencia_fim ? 'Vale até ' . $c->vigencia_fim->format('m/Y') : 'Sem situação'),
-            'valor' => (float) $c->valor_global,
+            'valor' => $this->valorConvenio($c),
             'data' => $c->vigencia_inicio ? \Illuminate\Support\Carbon::parse($c->vigencia_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('convenios.show', $c->id),
         ];
@@ -813,6 +955,59 @@ class ConsultaGeral
             'data' => $m->data_inicio ? \Illuminate\Support\Carbon::parse($m->data_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('medicoes.show', $m->id),
         ];
+    }
+
+    /** Um aditivo (de contrato ou de convenio). $de = 'contrato' ou 'convenio'. */
+    public function linhaAditivo($ad, string $de, $pai): array
+    {
+        $paiTitulo = $de === 'contrato' ? 'contrato ' . ($pai->numero ?: '#' . $pai->id) : $this->linhaConvenio($pai)['titulo'];
+        $tipo = $ad->tipo ? mb_convert_case(mb_strtolower(str_replace('_', ' ', $ad->tipo)), MB_CASE_TITLE) : null;
+        $data = $ad->data_assinatura ?: $ad->created_at;
+        try {
+            $url = $de === 'contrato' ? route('contratos.aditivos.show', $ad->id) : route('convenios.aditivos.edit', [$pai->id, $ad->id]);
+        } catch (\Throwable $e) {
+            $url = null;
+        }
+        return [
+            'tipo' => 'aditivo',
+            'id' => $ad->id,
+            'titulo' => 'Aditivo ' . ($ad->numero ?: '#' . $ad->id) . ' do ' . $paiTitulo . ($tipo ? ' (' . $tipo . ')' : ''),
+            'sub' => $de === 'contrato' ? ($this->nomeEmpresa($pai) ?: '') : '',
+            'situacao' => $ad->status ? ucfirst(mb_strtolower($ad->status)) : 'Aditivo',
+            'valor' => $this->valorAditivo($ad),
+            'data' => $data ? \Illuminate\Support\Carbon::parse($data)->format('Y-m-d') : null,
+            'cadastro' => $url,
+            'url' => $url,
+        ];
+    }
+
+    /** "2 aditivos (+R$ 50.000,00) · último em 10/11/2026" ou "Nenhum". */
+    public function textoAditivos($aditivos): string
+    {
+        $aditivos = collect($aditivos);
+        if ($aditivos->isEmpty()) return 'Nenhum';
+        $soma = (float) $aditivos->sum(fn ($a) => $this->valorAditivo($a));
+        $ultimo = $aditivos->map(fn ($a) => $a->data_assinatura ?: $a->created_at)->filter()->max();
+        return $aditivos->count() . ($aditivos->count() > 1 ? ' aditivos' : ' aditivo')
+            . ($soma != 0 ? ' (+' . self::dinheiro($soma) . ')' : '')
+            . ($ultimo ? ' · último em ' . \Illuminate\Support\Carbon::parse($ultimo)->format('d/m/Y') : '');
+    }
+
+    /** Acrescimo de valor do aditivo (0 quando e so de prazo). */
+    public function valorAditivo($ad): float
+    {
+        foreach (['acrescimo_global', 'valor'] as $campo) {
+            if (isset($ad->{$campo}) && (float) $ad->{$campo} != 0) return (float) $ad->{$campo};
+        }
+        return 0.0;
+    }
+
+    /** Valor do convenio ja com os aditivos vigentes (ou sem status). */
+    public function valorConvenio(Convenio $c): float
+    {
+        $ads = $c->relationLoaded('aditivos') ? $c->aditivos : $c->aditivos()->get();
+        $acrescimo = $ads->filter(fn ($a) => ! $a->status || in_array(mb_strtoupper($a->status), ['VIGENTE', 'ATIVO', 'APROVADO']))->sum(fn ($a) => $this->valorAditivo($a));
+        return (float) $c->valor_global + (float) $acrescimo;
     }
 
     /* ===================== AJUDANTES ===================== */

@@ -88,15 +88,39 @@ class ConsultaGeralController extends Controller
             $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros));
         }
 
-        // Linha do tempo: o que aconteceu, por data (respeita o periodo escolhido)
-        $idsTempo = $tabela ? $this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros) : $obras->map(fn ($o) => $o->obra->id)->all();
-        $tiposTempo = $tabela ? [
-            'convenio' => ['convenio', 'obra', 'medicao', 'pagamento'],
-            'licitacao' => ['licitacao', 'contrato', 'aditivo'],
-            'contrato' => ['contrato', 'aditivo', 'medicao', 'pagamento'],
-            'medicao' => ['medicao', 'pagamento'],
-        ][$tipo] : null;
-        $tempo = $this->consulta->linhaDoTempo($idsTempo, $tiposTempo, $filtros['de'] ?: null, $filtros['ate'] ?: null);
+        // Linha do tempo (andamento), respeitando o periodo escolhido
+        $de = $filtros['de'] ?: null;
+        $ate = $filtros['ate'] ?: null;
+        $modo = $request->input('modo') === 'resumo' ? 'resumo' : 'completo';
+        $andamentos = [];
+        $tempo = [];
+        if ($tabela) {
+            $tiposTempo = [
+                'convenio' => ['convenio', 'aditivo', 'cadastro', 'obra', 'medicao', 'pagamento'],
+                'licitacao' => ['licitacao', 'contrato', 'aditivo', 'os'],
+                'contrato' => ['contrato', 'aditivo', 'os', 'medicao', 'pagamento'],
+                'medicao' => ['medicao', 'pagamento'],
+            ][$tipo];
+            $tempo = $this->consulta->linhaDoTempo($this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros), $tiposTempo, $de, $ate);
+            $eventosPeriodo = collect($tempo);
+        } else {
+            $andamentos = $this->consulta->andamentos($obras->map(fn ($o) => $o->obra->id)->all(), $de, $ate);
+            $eventosPeriodo = collect($andamentos)->flatMap(fn ($a) => $a['eventos']);
+        }
+
+        // Resumo do que aconteceu (no periodo, ou em toda a historia se nao tiver periodo)
+        $soma = fn ($t) => (float) $eventosPeriodo->where('tipo', $t)->sum('valor');
+        $conta = fn ($t) => $eventosPeriodo->where('tipo', $t)->count();
+        $resumoPeriodo = [
+            ['rotulo' => 'Acontecimentos', 'valor' => (string) $eventosPeriodo->count()],
+            ['rotulo' => 'Medições lançadas', 'valor' => $conta('medicao') . ' · ' . ConsultaGeral::dinheiro($soma('medicao'))],
+            ['rotulo' => 'Pagamentos', 'valor' => $conta('pagamento') . ' · ' . ConsultaGeral::dinheiro($soma('pagamento'))],
+            ['rotulo' => 'Aditivos', 'valor' => $conta('aditivo') . ($soma('aditivo') ? ' · +' . ConsultaGeral::dinheiro($soma('aditivo')) : '')],
+            ['rotulo' => 'Contratos assinados', 'valor' => $conta('contrato') . ($soma('contrato') ? ' · ' . ConsultaGeral::dinheiro($soma('contrato')) : '')],
+        ];
+
+        // Links para trocar o modo (mesmos filtros)
+        $linkModo = fn ($m) => route('consulta-geral.relatorio', array_merge($request->except('modo'), ['modo' => $m]));
 
         // Relatorio geral: depois das obras, as outras listas inteiras
         $extras = $geral ? collect(['convenio', 'licitacao', 'contrato', 'medicao'])->map(fn ($t) => $this->consulta->relatorioDoTipo($t, '', []))->all() : [];
@@ -149,6 +173,12 @@ class ConsultaGeralController extends Controller
             'item' => $item,
             'tabela' => $tabela,
             'tempo' => $tempo,
+            'andamentos' => $andamentos,
+            'modo' => $modo,
+            'resumoPeriodo' => $resumoPeriodo,
+            'temPeriodo' => (bool) ($de || $ate),
+            'linkCompleto' => $linkModo('completo'),
+            'linkResumo' => $linkModo('resumo'),
             'extras' => $extras,
             'titulo' => $tabela['titulo'] ?? ($geral ? 'Relatório geral' : ($tipo === 'projeto' ? 'Relatório dos projetos' : 'Relatório das obras')),
             'subtitulo' => $tabela['subtitulo'] ?? ($geral ? 'Tudo do sistema: cada obra com seus vínculos e, depois, as listas de convênios, licitações, contratos e medições' : 'Cada obra com o convênio, a licitação, a empresa contratada e as medições'),

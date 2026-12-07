@@ -55,6 +55,18 @@
     .obra-grade small { display: block; color: #64748b; font-size: 8.5px; font-weight: 800; text-transform: uppercase; }
     .falta { color: #8a5a00; }
     .vazio { padding: 30px; text-align: center; color: #64748b; font-size: 12px; }
+    .andamento { border: 1px solid #cfd8e6; border-radius: 6px; padding: 0 10px 8px; margin-bottom: 12px; page-break-inside: auto; }
+    .andamento-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #e8eefb; border-bottom: 2px solid #164ea6; margin: 0 -10px 8px; padding: 7px 10px; font-size: 11px; }
+    .andamento-topo strong { color: #164ea6; text-transform: uppercase; }
+    .andamento-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-size: 10.5px; margin-bottom: 6px; }
+    .andamento-nums small { display: block; color: #64748b; font-size: 8.5px; font-weight: 800; text-transform: uppercase; }
+    .alertas { margin: 4px 0 6px; font-size: 10.5px; }
+    .alerta { padding: 2px 0; }
+    .alerta-alto { color: #b91c1c; font-weight: 700; }
+    .alerta-medio { color: #b45309; }
+    .alerta-baixo { color: #64748b; }
+    .prazos { font-size: 10px; color: #334155; margin-bottom: 4px; }
+    .tempo-int { margin-left: 6px; font-size: 9px; color: #94a3b8; }
     .tempo { border-left: 2px solid #dbe3ee; margin-left: 84px; padding-left: 0; }
     .tempo-mes { margin: 10px 0 6px -84px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #164ea6; }
     .tempo-ev { position: relative; display: flex; gap: 12px; padding: 4px 0 6px 14px; font-size: 10.5px; page-break-inside: avoid; }
@@ -83,8 +95,10 @@
 <div class="barra">
     <a href="{{ $voltar }}" style="font-size:14px; font-weight:700; text-decoration:none">← Voltar para a Consulta geral</a>
     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <span style="font-size:12px; color:#475569">Para mudar o que entra, use os filtros da Consulta geral.</span>
-        <button type="button" class="btn btn-azul" onclick="window.print()">Imprimir / salvar PDF</button>
+        <span style="font-size:12px; color:#475569">Mostrar:</span>
+        <a href="{{ $linkCompleto }}" class="btn {{ $modo === 'completo' ? 'btn-azul' : 'btn-claro' }}">Completo</a>
+        <a href="{{ $linkResumo }}" class="btn {{ $modo === 'resumo' ? 'btn-azul' : 'btn-claro' }}">Só o que aconteceu{{ $temPeriodo ? ' no período' : '' }}</a>
+        <button type="button" class="btn btn-azul" onclick="window.print()" style="margin-left:8px">Imprimir / salvar PDF</button>
     </div>
 </div>
 
@@ -116,6 +130,16 @@
         </div>
     </section>
 
+    @if($modo === 'resumo')
+    <section class="resumo">
+        <div class="resumo-titulo">Resumo{{ $temPeriodo ? ' do período' : '' }} <small>Só o que aconteceu{{ $temPeriodo ? ' no período escolhido' : '' }}</small></div>
+        <div class="grade" style="grid-template-columns: repeat(5, minmax(0, 1fr))">
+            @foreach($resumoPeriodo as $r)
+                <div><small>{{ $r['rotulo'] }}</small><strong style="font-size:13px">{{ $r['valor'] }}</strong></div>
+            @endforeach
+        </div>
+    </section>
+    @else
     <section class="resumo">
         <div class="resumo-titulo">Resumo <small>Tudo o que entrou neste relatório</small></div>
         <div class="grade" style="grid-template-columns: repeat(5, minmax(0, 1fr))">
@@ -131,38 +155,43 @@
             </div>
         @endif
     </section>
+    @endif
 
-    @if(count($tempo['eventos']))
-        <h2>Linha do tempo</h2>
-        @php
-            $corTempo = ['obra' => '#164ea6', 'convenio' => '#16a34a', 'licitacao' => '#d97706', 'contrato' => '#be185d', 'aditivo' => '#7c3aed', 'medicao' => '#0891b2', 'pagamento' => '#15803d'];
-            $nomeTempo = ['obra' => 'Obra', 'convenio' => 'Convênio', 'licitacao' => 'Licitação', 'contrato' => 'Contrato', 'aditivo' => 'Aditivo', 'medicao' => 'Medição', 'pagamento' => 'Pagamento'];
-            $mesAtual = null;
-        @endphp
-        <div class="tempo">
-            @foreach($tempo['eventos'] as $e)
-                @php $mes = ucfirst($e['data']->locale('pt_BR')->translatedFormat('F \\d\\e Y')); @endphp
-                @if($mes !== $mesAtual)
-                    <div class="tempo-mes">{{ $mes }}</div>
-                    @php $mesAtual = $mes; @endphp
-                @endif
-                <div class="tempo-ev">
-                    <span class="tempo-data">{{ $e['data']->format('d/m/Y') }}</span>
-                    <span class="tempo-ponto" style="background: {{ $corTempo[$e['tipo']] ?? '#64748b' }}"></span>
-                    <div class="tempo-texto">
-                        <span class="tempo-tag" style="color: {{ $corTempo[$e['tipo']] ?? '#64748b' }}">{{ $nomeTempo[$e['tipo']] ?? '' }}</span>
-                        <strong>{{ $e['texto'] }}</strong>@if($e['valor']) · {{ \App\Services\ConsultaGeral::dinheiro($e['valor']) }}@endif
-                        @if($e['obra'])<div class="tempo-obra">{{ $e['obra'] }}</div>@endif
-                    </div>
-                </div>
-            @endforeach
+    @if($modo === 'completo')
+        <h2>Andamento (linha do tempo){{ $temPeriodo ? ' no período' : '' }}</h2>
+        <div class="porsit" style="border:1px solid #dbe3ee; margin-bottom:10px">
+            @foreach($resumoPeriodo as $r)<span>{{ $r['rotulo'] }}: <strong>{{ $r['valor'] }}</strong></span>@endforeach
         </div>
-        @if($tempo['cortados'] > 0)
-            <div style="font-size:10px; color:#64748b; margin-top:6px">Mostrando os {{ count($tempo['eventos']) }} acontecimentos mais recentes ({{ $tempo['cortados'] }} mais antigos ficaram de fora). Use o filtro de data para ver um período.</div>
+        @if($tabela)
+            @if(count($tempo))
+                @include('consulta-geral._tempo', ['eventos' => $tempo])
+            @else
+                <div class="vazio">Nenhum acontecimento {{ $temPeriodo ? 'no período' : '' }}.</div>
+            @endif
+        @else
+            @foreach($andamentos as $a)
+                @include('consulta-geral._andamento', ['a' => $a, 'resumo' => false])
+            @endforeach
         @endif
     @endif
 
-    @if($tabela)
+    @if($modo === 'resumo')
+        <h2>O que aconteceu{{ $temPeriodo ? ' no período' : '' }}</h2>
+        @if($tabela)
+            @if(count($tempo))
+                @include('consulta-geral._tempo', ['eventos' => $tempo])
+            @else
+                <div class="vazio">Nada aconteceu {{ $temPeriodo ? 'no período escolhido' : '' }}.</div>
+            @endif
+        @else
+            @php $comMovimento = collect($andamentos)->filter(fn ($a) => count($a['eventos'])); @endphp
+            @forelse($comMovimento as $a)
+                @include('consulta-geral._andamento', ['a' => $a, 'resumo' => true])
+            @empty
+                <div class="vazio">Nada aconteceu {{ $temPeriodo ? 'no período escolhido' : '' }}.</div>
+            @endforelse
+        @endif
+    @elseif($tabela)
         <h2>{{ $qtdRotulo }}</h2>
         @include('consulta-geral._tabela', ['colunas' => $tabela['colunas'], 'linhas' => $tabela['linhas'], 'totais' => $tabela['totais']])
 
@@ -230,6 +259,13 @@
                             <span class="falta">Nenhuma medição ainda</span>
                         @endforelse
                     </div>
+                    <div style="grid-column: 1 / -1"><small>Aditivos</small>
+                        @forelse($o->aditivos as $ad)
+                            <div>{{ $ad['titulo'] }}{{ $ad['data'] ? ' · ' . \Illuminate\Support\Carbon::parse($ad['data'])->format('d/m/Y') : '' }}{{ $ad['valor'] ? ' · +' . \App\Services\ConsultaGeral::dinheiro($ad['valor']) : '' }} · {{ $ad['situacao'] }}</div>
+                        @empty
+                            <span style="color:#64748b">Nenhum aditivo</span>
+                        @endforelse
+                    </div>
                     <div><small>Valores</small>Valor {{ \App\Services\ConsultaGeral::dinheiro($o->valor) }} · Contratado {{ \App\Services\ConsultaGeral::dinheiro($o->contratado) }} · Medido {{ \App\Services\ConsultaGeral::dinheiro($o->medido) }}</div>
                     <div><small>Pagamentos</small>Já pago {{ \App\Services\ConsultaGeral::dinheiro($o->pago) }} · Falta pagar {{ \App\Services\ConsultaGeral::dinheiro($o->falta) }}</div>
                 </div>
@@ -237,7 +273,7 @@
         @endforeach
     @endif
 
-    @foreach($extras as $extra)
+    @foreach(($modo === 'completo' ? $extras : []) as $extra)
         <h2>{{ $extra['titulo'] }}</h2>
         <div class="porsit" style="border:1px solid #dbe3ee; margin-bottom:8px">
             @foreach($extra['resumo'] as $r)<span>{{ $r['rotulo'] }}: <strong>{{ $r['valor'] }}</strong></span>@endforeach
