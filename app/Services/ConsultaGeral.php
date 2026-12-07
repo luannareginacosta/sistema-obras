@@ -60,6 +60,44 @@ class ConsultaGeral
         return $p;
     }
 
+    /**
+     * Lista "Tudo": obras, projetos, convenios, licitacoes, contratos e medicoes juntos,
+     * do mais recente para o mais antigo (pela data real de cada um). Filtros: busca e periodo.
+     */
+    public function listaTudo(string $busca, array $f, int $porPagina = 25, int $pagina = 1): LengthAwarePaginator
+    {
+        $f = array_intersect_key($f, ['de' => 1, 'ate' => 1]);
+        $todos = collect();
+        foreach (array_keys(self::TIPOS) as $t) {
+            $q = $this->consulta($t, $busca, $f)->reorder()->setEagerLoads([]);
+            $tabela = $q->getModel()->getTable();
+            $todos = $todos->merge($q->get([$tabela . '.id', $tabela . '.' . self::DATA[$t] . ' as _data'])
+                ->map(fn ($r) => ['tipo' => $t, 'id' => $r->id, 'data' => $r->_data ? \Illuminate\Support\Carbon::parse($r->_data)->format('Y-m-d') : '']));
+        }
+        $todos = $todos->sortByDesc(fn ($x) => $x['data'] . sprintf('%010d', $x['id']))->values();
+        $pagina = max(1, $pagina);
+        $daPagina = $todos->slice(($pagina - 1) * $porPagina, $porPagina)->values();
+
+        $modelos = [];
+        foreach ($daPagina->groupBy('tipo') as $t => $itens) {
+            $q = $this->consulta($t, '', [])->reorder();
+            $modelos[$t] = $q->whereIn($q->getModel()->getTable() . '.id', $itens->pluck('id'))->get()->keyBy('id');
+        }
+        $de = $f['de'] ?? null;
+        $ate = $f['ate'] ?? null;
+        $linhas = $daPagina->map(function ($x) use ($modelos, $de, $ate) {
+            $m = $modelos[$x['tipo']][$x['id']] ?? null;
+            if (! $m) return null;
+            $linha = $this->linha($x['tipo'], $m) + ['tipoNome' => self::TIPOS[$x['tipo']]['um']];
+            if ($de || $ate) $linha['noPeriodo'] = $this->eventosDoItemNoPeriodo($x['tipo'], $m, $de, $ate);
+            return $linha;
+        })->filter()->values();
+
+        return new LengthAwarePaginator($linhas, $todos->count(), $porPagina, $pagina, [
+            'path' => request()->url(), 'query' => request()->query(),
+        ]);
+    }
+
     /** A linha (titulo, situacao, valor...) de qualquer item. */
     public function linha(string $tipo, $m): array
     {
@@ -208,7 +246,7 @@ class ConsultaGeral
     public function contagem(): array
     {
         $projetos = Obra::where('VProjeto', 'S')->count();
-        return [
+        $c = [
             'obra' => Obra::count() - $projetos,
             'projeto' => $projetos,
             'convenio' => Convenio::count(),
@@ -216,6 +254,7 @@ class ConsultaGeral
             'contrato' => Contrato::count(),
             'medicao' => Medicao::count(),
         ];
+        return ['tudo' => array_sum($c)] + $c;
     }
 
     /* ===================== FICHA (um item e seus vinculos) ===================== */
@@ -892,7 +931,7 @@ class ConsultaGeral
             $etapa = $this->etapaObra($o, $cts, $meds);
             $conv = $o->convenio;
             $lic = $o->licitacao;
-            $empresa = $cts->map(fn ($c) => $this->nomeEmpresa($c))->filter()->unique()->implode(', ');
+            $empresa = $cts->map(fn ($c) => $this->nomeEmpresa($c) ?: 'Contrato ' . ($c->numero ?: '#' . $c->id) . ' (empresa não informada)')->unique()->implode(', ');
 
             return (object) [
                 'obra' => $o,
@@ -1093,10 +1132,18 @@ class ConsultaGeral
         return 0.0;
     }
 
+    private array $cacheAgente = [];
+
+    /** Nome da empresa do contrato: pela participante da licitacao; se nao achar, pelo cadastro direto (agentes). */
     public function nomeEmpresa(Contrato $c): ?string
     {
         try {
-            return $c->empresaParticipante?->agente?->nome;
+            $nome = $c->empresaParticipante?->agente?->nome;
+            if ($nome) return $nome;
+        } catch (\Throwable $e) {}
+        if (! $c->empresa_id) return null;
+        try {
+            return $this->cacheAgente[$c->empresa_id] ??= \App\Models\Agente::whereKey($c->empresa_id)->value('nome');
         } catch (\Throwable $e) {
             return null;
         }

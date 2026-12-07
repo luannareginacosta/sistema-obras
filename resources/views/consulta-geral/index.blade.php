@@ -4,7 +4,12 @@
 @section('content')
 @include('consulta-geral._estilo')
 
-@php $comPeriodo = ($filtros['de'] ?? '') !== '' || ($filtros['ate'] ?? '') !== ''; @endphp
+@php
+    $comPeriodo = ($filtros['de'] ?? '') !== '' || ($filtros['ate'] ?? '') !== '';
+    $cards = ['tudo' => ['nome' => 'Tudo', 'icone' => 'ri-apps-2-line', 'cor' => 'dark', 'dica' => 'Procure qualquer coisa: obra, convênio, licitação, empresa...']] + $tipos;
+    $info = $cards[$tipo];
+    $rotuloData = $tipo === 'tudo' ? 'Data' : \App\Services\ConsultaGeral::ROTULO_DATA[$tipo];
+@endphp
 <div class="main-content-container overflow-hidden">
     {{-- CABEÇALHO E CAMINHO --}}
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 mt-1">
@@ -27,8 +32,8 @@
 
     {{-- CARDS: UM POR TIPO (clicar troca a lista) --}}
     <div class="row g-3 mb-4">
-        @foreach($tipos as $chave => $t)
-            <div class="col-6 col-md-4 col-xl-2">
+        @foreach($cards as $chave => $t)
+            <div class="col-6 col-md-3 col-xl">
                 <a href="{{ route('consulta-geral.index', ['tipo' => $chave]) }}"
                    class="cg-tipo card bg-white rounded-10 border h-100 shadow-sm {{ $tipo === $chave ? 'ativo' : 'border-white' }}"
                    @if($tipo === $chave) aria-current="page" @endif>
@@ -49,13 +54,10 @@
     {{-- LISTA --}}
     <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 p-20 pb-0">
-            <h4 class="mb-0 fs-18 fw-bold text-dark">{{ $tipos[$tipo]['nome'] }}</h4>
+            <h4 class="mb-0 fs-18 fw-bold text-dark">{{ $tipo === 'tudo' ? 'Tudo (obras, projetos, convênios, licitações, contratos e medições)' : $info['nome'] }}</h4>
             <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('consulta-geral.relatorio', ['tipo' => 'geral']) }}" target="_blank" class="btn btn-light border fw-medium d-flex align-items-center gap-1" title="Tudo do sistema, sem filtros">
-                <i class="ri-file-list-3-line"></i> Relatório geral (tudo)
-            </a>
             <a href="{{ route('consulta-geral.relatorio', array_filter(array_merge(['tipo' => $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== '')) }}" target="_blank" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1" title="Imprime esta lista, com os filtros escolhidos">
-                <i class="ri-printer-line"></i> Relatório de {{ mb_strtolower($tipos[$tipo]['nome']) }}
+                <i class="ri-printer-line"></i> {{ $tipo === 'tudo' ? 'Relatório geral' : 'Relatório de ' . mb_strtolower($info['nome']) }}
             </a>
             </div>
         </div>
@@ -66,7 +68,7 @@
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Busca rápida</label>
-                    <input type="search" name="q" value="{{ $busca }}" class="form-control shadow-none" placeholder="{{ $tipos[$tipo]['dica'] }}">
+                    <input type="search" name="q" value="{{ $busca }}" class="form-control shadow-none" placeholder="{{ $info['dica'] }}">
                 </div>
                 @foreach($opcoes as $campo => [$rotulo, $valores])
                     <div class="col-6 col-md-3 col-xl-2">
@@ -111,7 +113,7 @@
                         <tr>
                             <th scope="col" class="fw-medium ps-20 text-secondary fs-12 text-uppercase">Nome</th>
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">Detalhe</th>
-                            <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase text-nowrap">{{ \App\Services\ConsultaGeral::ROTULO_DATA[$tipo] }}</th>
+                            <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase text-nowrap">{{ $rotuloData }}</th>
                             @if($comPeriodo)
                                 <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">O que aconteceu no período</th>
                             @endif
@@ -124,7 +126,7 @@
                         @forelse($lista as $l)
                             @php $url = route('consulta-geral.ficha', array_merge(['tipo' => $l['tipo'], 'id' => $l['id'], 'lista' => $tipo], array_filter(array_merge(['q' => $busca], $filtros), fn ($v) => $v !== ''))); @endphp
                             <tr class="cg-linha" onclick="window.location='{{ $url }}'">
-                                <td class="ps-20"><a href="{{ $url }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ \Illuminate\Support\Str::limit($l['titulo'], 70) }}</a></td>
+                                <td class="ps-20">@if(! empty($l['tipoNome']))<span class="badge bg-light text-secondary border fw-medium mb-1">{{ $l['tipoNome'] }}</span><br>@endif<a href="{{ $url }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ \Illuminate\Support\Str::limit($l['titulo'], 70) }}</a></td>
                                 <td class="fs-13 text-secondary">{{ \Illuminate\Support\Str::limit($l['sub'], 55) ?: '—' }}</td>
                                 <td class="fs-13 text-nowrap text-dark">{{ $l['data'] ? \Illuminate\Support\Carbon::parse($l['data'])->format('d/m/Y') : '—' }}</td>
                                 @if($comPeriodo)
@@ -149,7 +151,7 @@
                             <tr>
                                 <td colspan="{{ $comPeriodo ? 7 : 6 }}" class="text-center text-secondary py-5">
                                     <i class="ri-inbox-line fs-24 d-block mb-1"></i>
-                                    {{ ($busca !== '' || array_filter($filtros)) ? 'Nada encontrado com esses filtros.' : 'Ainda não há ' . mb_strtolower($tipos[$tipo]['nome']) . ' cadastrados.' }}
+                                    {{ ($busca !== '' || array_filter($filtros)) ? 'Nada encontrado com esses filtros.' : 'Ainda não há ' . mb_strtolower($info['nome']) . ' cadastrados.' }}
                                 </td>
                             </tr>
                         @endforelse

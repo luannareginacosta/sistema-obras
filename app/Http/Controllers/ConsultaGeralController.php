@@ -17,14 +17,17 @@ class ConsultaGeralController extends Controller
 
     public function index(Request $request)
     {
-        $tipo = array_key_exists($request->input('tipo'), ConsultaGeral::TIPOS) ? $request->input('tipo') : 'obra';
+        // 'tudo' (padrao): todas as listas juntas
+        $tipo = array_key_exists($request->input('tipo'), ConsultaGeral::TIPOS) ? $request->input('tipo') : 'tudo';
         $busca = (string) $request->input('q', '');
-        $opcoes = $this->consulta->filtros($tipo);
+        $opcoes = $tipo === 'tudo' ? [] : $this->consulta->filtros($tipo);
         $filtros = [];
         foreach (array_merge(array_keys($opcoes), ['de', 'ate']) as $campo) {
             $filtros[$campo] = (string) $request->input($campo, '');
         }
-        $lista = $this->consulta->lista($tipo, $busca, $filtros)->withQueryString();
+        $lista = $tipo === 'tudo'
+            ? $this->consulta->listaTudo($busca, $filtros, 25, (int) $request->input('page', 1))
+            : $this->consulta->lista($tipo, $busca, $filtros)->withQueryString();
 
         return view('consulta-geral.index', [
             'contagem' => $this->consulta->contagem(),
@@ -48,7 +51,7 @@ class ConsultaGeralController extends Controller
         abort_unless($ficha, 404);
 
         // Voltar: a lista de onde veio, com os mesmos filtros
-        $lista = array_key_exists($vem['lista'] ?? '', ConsultaGeral::TIPOS) ? $vem['lista'] : $ficha['tipo'];
+        $lista = (($vem['lista'] ?? '') === 'tudo' || array_key_exists($vem['lista'] ?? '', ConsultaGeral::TIPOS)) ? $vem['lista'] : $ficha['tipo'];
         $voltar = route('consulta-geral.index', array_merge(['tipo' => $lista], array_diff_key($vem, ['lista' => 1])));
 
         return view('consulta-geral.ficha', [
@@ -69,7 +72,8 @@ class ConsultaGeralController extends Controller
         $vTipo = array_key_exists($request->input('vinculo_tipo'), $tipos) ? $request->input('vinculo_tipo') : null;
         $vId = $request->integer('vinculo_id') ?: null;
         // tipo = a aba da Consulta geral; 'geral' = tudo (obras, projetos e todas as outras listas)
-        $tipo = $request->input('tipo') === 'geral' ? 'geral' : (array_key_exists($request->input('tipo'), $tipos) ? $request->input('tipo') : 'obra');
+        $pedido = $request->input('tipo');
+        $tipo = in_array($pedido, ['geral', 'tudo'], true) ? 'geral' : (array_key_exists($pedido, $tipos) ? $pedido : 'geral');
         $geral = $tipo === 'geral';
         if ($geral) $tipo = 'obra';
         $busca = trim((string) $request->input('q', ''));
@@ -80,8 +84,9 @@ class ConsultaGeralController extends Controller
         }
 
         if ($geral) {
-            $busca = '';
-            $filtros = array_map(fn () => '', $filtros);
+            // Geral: so busca e periodo valem
+            $filtros = ['de' => $filtros['de'], 'ate' => $filtros['ate']];
+            $opcoes = [];
         }
         $item = ($vTipo && $vId) ? $this->consulta->ficha($vTipo, $vId) : null;
 
@@ -93,7 +98,10 @@ class ConsultaGeralController extends Controller
         } elseif ($item) {
             $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDoItem($vTipo, $vId));
         } elseif ($geral) {
-            $obras = $this->consulta->obrasDoRelatorio(\App\Models\Obra::pluck('id')->all());
+            $obras = $this->consulta->obrasDoRelatorio(array_merge(
+                $this->consulta->idsObrasDaConsulta('obra', $busca, $filtros),
+                $this->consulta->idsObrasDaConsulta('projeto', $busca, $filtros)
+            ));
         } else {
             $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros));
         }
@@ -133,7 +141,7 @@ class ConsultaGeralController extends Controller
         $linkModo = fn ($m) => route('consulta-geral.relatorio', array_merge($request->except('modo'), ['modo' => $m]));
 
         // Relatorio geral: depois das obras, as outras listas inteiras
-        $extras = $geral ? collect(['convenio', 'licitacao', 'contrato', 'medicao'])->map(fn ($t) => $this->consulta->relatorioDoTipo($t, '', []))->all() : [];
+        $extras = $geral ? collect(['convenio', 'licitacao', 'contrato', 'medicao'])->map(fn ($t) => $this->consulta->relatorioDoTipo($t, $busca, $filtros))->all() : [];
 
         $porSituacao = $tabela ? $tabela['porSituacao'] : $obras->groupBy('situacao')->map->count()->sortDesc();
         $resumo = $tabela ? $tabela['resumo'] : [
@@ -154,9 +162,9 @@ class ConsultaGeralController extends Controller
 
         $parametros = $geral ? [
             'O que entra' => 'Tudo: obras, projetos, convênios, licitações, contratos e medições',
-            'Busca' => 'Nenhuma',
+            'Busca' => $busca !== '' ? $busca : 'Nenhuma',
             'Filtros' => 'Nenhum',
-            'Período' => 'Todo o período',
+            'Período (com movimento)' => $periodo,
         ] : ($item ? [
             'O que entra' => 'Obras ligadas a: ' . $item['item']['titulo'],
             'Tipo' => $item['tipoNome'],
@@ -173,7 +181,7 @@ class ConsultaGeralController extends Controller
         // Para o "Voltar": a mesma lista, com os mesmos filtros
         $voltar = $item
             ? route('consulta-geral.ficha', [$item['tipo'], $item['item']['id']])
-            : route('consulta-geral.index', array_filter(array_merge(['tipo' => $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== ''));
+            : route('consulta-geral.index', array_filter(array_merge(['tipo' => $geral ? 'tudo' : $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== ''));
 
         return view('consulta-geral.relatorio', [
             'obras' => $obras,
