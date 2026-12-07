@@ -398,19 +398,20 @@ class ConsultaGeral
         $ate = (! empty($f['ate']) && strtotime($f['ate'])) ? $f['ate'] : null;
         if (! $de && ! $ate) return;
 
-        $pagamentos = ['medicao_pagamentos', ['data_pagamento', 'created_at'], []];
-        $medicoes = ['medicoes', ['data_inicio', 'data_fim', 'created_at'], ['pagamentos' => $pagamentos]];
-        $aditivos = ['contrato_aditivos', ['data_assinatura', 'created_at'], []];
-        $contratos = ['contratos', ['data_inicio', 'created_at'], ['aditivos' => $aditivos, 'medicoes' => $medicoes]];
-        $obras = ['obras', ['data_inicio', 'created_at'], ['medicoes' => $medicoes, 'contratos' => $contratos]];
+        // So datas reais (assinatura, abertura, pagamento, periodo...). Data de cadastro no sistema NAO conta.
+        $pagamentos = ['medicao_pagamentos', ['data_pagamento'], []];
+        $medicoes = ['medicoes', ['data_inicio', 'data_fim'], ['pagamentos' => $pagamentos]];
+        $aditivos = ['contrato_aditivos', ['data_assinatura', 'data'], []];
+        $contratos = ['contratos', ['data_inicio'], ['aditivos' => $aditivos, 'medicoes' => $medicoes]];
+        $obras = ['obras', ['data_inicio', 'data_fim'], ['medicoes' => $medicoes, 'contratos' => $contratos]];
 
         $arvore = match ($tipo) {
             'obra', 'projeto' => $obras,
-            'convenio' => ['convenios', ['vigencia_inicio', 'created_at'], [
-                'aditivos' => ['convenio_aditivos', ['data_assinatura', 'created_at'], []],
+            'convenio' => ['convenios', ['vigencia_inicio'], [
+                'aditivos' => ['convenio_aditivos', ['data_assinatura'], []],
                 'obras' => $obras,
             ]],
-            'licitacao' => ['licitacoes', ['data_abertura', 'data_homologacao', 'created_at'], ['contratos' => $contratos]],
+            'licitacao' => ['licitacoes', ['data_abertura', 'data_homologacao'], ['contratos' => $contratos]],
             'contrato' => $contratos,
             default => $medicoes,
         };
@@ -623,16 +624,17 @@ class ConsultaGeral
         $C = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d) : null;
         $hoje = now()->startOfDay();
         $ev = [];
-        $add = function ($data, string $tipo, string $texto, ?string $detalhe = null, ?float $valor = null, $cadastro = null) use (&$ev, $C) {
+        $semData = [];
+        // $data = data REAL do fato. Se nao tiver, o fato vai para "sem data informada" (nunca usa a data de cadastro no lugar).
+        $add = function ($data, string $tipo, string $texto, ?string $detalhe = null, ?float $valor = null, $cadastro = null) use (&$ev, &$semData, $C) {
             $d = $C($data);
-            if (! $d) return;
-            $ev[] = ['data' => $d, 'tipo' => $tipo, 'texto' => $texto, 'detalhe' => $detalhe, 'valor' => $valor, 'cadastro' => $C($cadastro)];
+            $linha = ['data' => $d, 'tipo' => $tipo, 'texto' => $texto, 'detalhe' => $detalhe, 'valor' => $valor, 'cadastro' => $C($cadastro)];
+            if ($d) $ev[] = $linha; else $semData[] = $linha;
         };
 
         $o->loadMissing(['convenio.concedente', 'convenio.aditivos', 'licitacao', 'secretaria']);
         $projeto = $o->VProjeto === 'S';
-        $add($o->created_at, 'cadastro', ($projeto ? 'Projeto' : 'Obra') . ' cadastrado no sistema', $o->secretaria?->nome);
-        $add($o->data_inicio, 'obra', 'Início da obra', null, null, $o->created_at);
+        $add($o->data_inicio, 'obra', 'Início da obra', $o->secretaria?->nome, null, $o->created_at);
 
         // Convenio
         if ($c = $o->convenio) {
@@ -640,7 +642,7 @@ class ConsultaGeral
             $add($c->vigencia_inicio, 'convenio', $t . ' passou a valer', trim(($c->concedente?->descricao ?: '') . ($c->vigencia_fim ? ' · vigência até ' . $c->vigencia_fim->format('d/m/Y') : ''), ' ·'), (float) $c->valor_global, $c->created_at);
             foreach ($c->aditivos as $ad) {
                 $l = $this->linhaAditivo($ad, 'convenio', $c);
-                $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', $l['titulo'], $ad->novo_vigencia_fim ? 'Vigência passou para ' . $ad->novo_vigencia_fim->format('d/m/Y') : null, $l['valor'] ?: null, $ad->created_at);
+                $add($ad->data_assinatura, 'aditivo', $l['titulo'], $ad->novo_vigencia_fim ? 'Vigência passou para ' . $ad->novo_vigencia_fim->format('d/m/Y') : null, $l['valor'] ?: null, $ad->created_at);
             }
         }
 
@@ -661,33 +663,33 @@ class ConsultaGeral
         $fimContrato = null;
         foreach ($cts as $c) {
             $num = $c->numero ?: '#' . $c->id;
-            $add($c->data_inicio ?: $c->created_at, 'contrato', 'Contrato ' . $num . ' assinado com ' . ($this->nomeEmpresa($c) ?: 'a empresa'),
+            $add($c->data_inicio, 'contrato', 'Contrato ' . $num . ' assinado com ' . ($this->nomeEmpresa($c) ?: 'a empresa'),
                 $c->data_fim ? 'Prazo até ' . $c->data_fim->format('d/m/Y') : null, $this->valorContrato($c), $c->created_at);
             $fim = $c->data_fim;
-            foreach ($c->aditivos->sortBy(fn ($a) => ($a->data_assinatura ?: $a->created_at)?->format('Y-m-d')) as $ad) {
+            foreach ($c->aditivos->sortBy(fn ($a) => ($a->data_assinatura ?: $a->data)?->format('Y-m-d')) as $ad) {
                 $l = $this->linhaAditivo($ad, 'contrato', $c);
                 $det = [];
                 if ($ad->novo_vigencia_fim) { $det[] = 'prazo passou para ' . $ad->novo_vigencia_fim->format('d/m/Y'); $fim = $ad->novo_vigencia_fim; }
                 if ($ad->novo_prazo_dias) $det[] = '+' . $ad->novo_prazo_dias . ' dias de prazo';
                 if ($ad->justificativa) $det[] = \Illuminate\Support\Str::limit((string) $ad->justificativa, 100);
-                $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', $l['titulo'], $det ? ucfirst(implode(' · ', $det)) : null, $l['valor'] ?: null, $ad->created_at);
+                $add($ad->data_assinatura ?: $ad->data, 'aditivo', $l['titulo'], $det ? ucfirst(implode(' · ', $det)) : null, $l['valor'] ?: null, $ad->created_at);
             }
             if ($fim && (! $fimContrato || $fim->gt($fimContrato))) $fimContrato = $fim;
         }
         try {
             foreach (\App\Models\OrdemServico::where('obra_id', $o->id)->get() as $os) {
-                $add($os->created_at, 'os', 'Ordem de serviço emitida', \Illuminate\Support\Str::limit((string) $os->descricao, 100) ?: null, (float) ($os->valor_contratado ?: $os->valor_estimado) ?: null);
+                $add(null, 'os', 'Ordem de serviço emitida', \Illuminate\Support\Str::limit((string) $os->descricao, 100) ?: null, (float) ($os->valor_contratado ?: $os->valor_estimado) ?: null, $os->created_at);
             }
         } catch (\Throwable $e) {}
 
         // Medicoes e pagamentos, com acumulado
         $meds = Medicao::with('pagamentos')->where('obra_id', $o->id)->get()
             ->merge($cts->flatMap->medicoes)->unique('id')
-            ->sortBy(fn ($m) => ($C($m->data_fim) ?: $C($m->data_inicio) ?: $C($m->created_at))?->format('Y-m-d') . sprintf('%08d', (int) $m->numero));
+            ->sortBy(fn ($m) => ($this->dataRealMedicao($m)?->format('Y-m-d') ?? '9999') . sprintf('%08d', (int) $m->numero));
         $acumMedido = 0.0;
         $alertas = [];
         foreach ($meds as $m) {
-            $dataMed = $m->data_fim ?: ($m->data_inicio ?: $m->created_at);
+            $dataMed = $this->dataRealMedicao($m);
             $acumMedido += (float) $m->valor_medicao;
             $pct = $contratado > 0 ? ' · acumulado ' . number_format($acumMedido / $contratado * 100, 1, ',', '.') . '% do contrato' : '';
             $periodo = $m->data_inicio ? 'Período ' . $m->data_inicio->format('d/m/Y') . ($m->data_fim ? ' a ' . $m->data_fim->format('d/m/Y') : '') : null;
@@ -696,7 +698,7 @@ class ConsultaGeral
             $pagoMed = 0.0;
             foreach ($m->pagamentos as $p) {
                 $pagoMed += (float) $p->valor_pago;
-                $dPag = $C($p->data_pagamento ?: $p->created_at);
+                $dPag = $C($p->data_pagamento);
                 $espera = ($dPag && $C($dataMed)) ? (int) $C($dataMed)->diffInDays($dPag, false) : null;
                 $add($dPag, 'pagamento', 'Pagamento da ' . $t, $espera !== null && $espera >= 0 ? $espera . ' dias depois da medição' : null, (float) $p->valor_pago, $p->created_at);
             }
@@ -707,18 +709,9 @@ class ConsultaGeral
             }
         }
 
-        // Registros do historico do sistema (tabela timeline), quando houver
-        try {
-            $vinc = [['obra', 'Obra', 'obras', Obra::class], [$o->id]];
-            $reg = \App\Models\Timeline::with('usuario')->whereIn('vinculo_tipo', $vinc[0])->where('vinculo_id', $o->id)->get();
-            foreach ($reg as $r) {
-                $add($r->created_at, 'registro', ucfirst((string) $r->acao) ?: 'Registro', trim(\Illuminate\Support\Str::limit((string) $r->descricao, 140) . ($r->usuario ? ' · por ' . $r->usuario->name : ''), ' ·'));
-            }
-        } catch (\Throwable $e) {}
-
         $sit = mb_strtolower((string) $o->situacao);
         $concluida = str_contains($sit, 'conclu');
-        if ($concluida) $add($o->data_fim ?: $o->updated_at, 'conclusao', 'Obra concluída');
+        if ($concluida) $add($o->data_fim, 'conclusao', 'Obra concluída');
 
         // Ordena: data; no mesmo dia, a ordem natural das etapas
         $ordemTipo = ['cadastro' => 0, 'convenio' => 1, 'licitacao' => 2, 'contrato' => 3, 'os' => 4, 'obra' => 5, 'aditivo' => 6, 'medicao' => 7, 'pagamento' => 8, 'registro' => 9, 'conclusao' => 10];
@@ -780,7 +773,24 @@ class ConsultaGeral
         $ordemNivel = ['alto' => 0, 'medio' => 1, 'baixo' => 2];
         usort($alertas, fn ($a, $b) => $ordemNivel[$a['nivel']] <=> $ordemNivel[$b['nivel']]);
 
-        return ['obra' => $this->linhaObra($o), 'eventos' => $ev, 'alertas' => $alertas, 'prazos' => $prazos, 'numeros' => $numeros];
+        if ($semData) {
+            $alertas[] = ['nivel' => 'baixo', 'texto' => count($semData) . (count($semData) > 1 ? ' registros estão' : ' registro está') . ' sem a data real preenchida (ficam fora da linha do tempo)'];
+        }
+        usort($alertas, fn ($a, $b) => $ordemNivel[$a['nivel']] <=> $ordemNivel[$b['nivel']]);
+
+        return ['obra' => $this->linhaObra($o), 'eventos' => $ev, 'semData' => ($de || $ate) ? [] : $semData, 'alertas' => $alertas, 'prazos' => $prazos, 'numeros' => $numeros];
+    }
+
+    /** Data real da medicao: fim do periodo medido, senao o inicio, senao o ultimo dia da competencia (ex.: 2024-05). */
+    public function dataRealMedicao(Medicao $m): ?\Illuminate\Support\Carbon
+    {
+        if ($m->data_fim) return \Illuminate\Support\Carbon::parse($m->data_fim);
+        if ($m->data_inicio) return \Illuminate\Support\Carbon::parse($m->data_inicio);
+        if (preg_match('/^(\d{4})-(\d{1,2})/', (string) $m->competencia, $x) || preg_match('/^(\d{1,2})\/(\d{4})/', (string) $m->competencia, $y)) {
+            [$ano, $mes] = isset($x[1]) ? [(int) $x[1], (int) $x[2]] : [(int) $y[2], (int) $y[1]];
+            if ($mes >= 1 && $mes <= 12) return \Illuminate\Support\Carbon::create($ano, $mes, 1)->endOfMonth()->startOfDay();
+        }
+        return null;
     }
 
     /** Andamento de varias obras (uma historia por obra). */
@@ -962,7 +972,7 @@ class ConsultaGeral
     {
         $paiTitulo = $de === 'contrato' ? 'contrato ' . ($pai->numero ?: '#' . $pai->id) : $this->linhaConvenio($pai)['titulo'];
         $tipo = $ad->tipo ? mb_convert_case(mb_strtolower(str_replace('_', ' ', $ad->tipo)), MB_CASE_TITLE) : null;
-        $data = $ad->data_assinatura ?: $ad->created_at;
+        $data = $ad->data_assinatura ?: ($ad->data ?? null);
         try {
             $url = $de === 'contrato' ? route('contratos.aditivos.show', $ad->id) : route('convenios.aditivos.edit', [$pai->id, $ad->id]);
         } catch (\Throwable $e) {
@@ -987,7 +997,7 @@ class ConsultaGeral
         $aditivos = collect($aditivos);
         if ($aditivos->isEmpty()) return 'Nenhum';
         $soma = (float) $aditivos->sum(fn ($a) => $this->valorAditivo($a));
-        $ultimo = $aditivos->map(fn ($a) => $a->data_assinatura ?: $a->created_at)->filter()->max();
+        $ultimo = $aditivos->map(fn ($a) => $a->data_assinatura ?: ($a->data ?? null))->filter()->max();
         return $aditivos->count() . ($aditivos->count() > 1 ? ' aditivos' : ' aditivo')
             . ($soma != 0 ? ' (+' . self::dinheiro($soma) . ')' : '')
             . ($ultimo ? ' · último em ' . \Illuminate\Support\Carbon::parse($ultimo)->format('d/m/Y') : '');

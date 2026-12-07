@@ -66,6 +66,8 @@
     .alerta-medio { color: #b45309; }
     .alerta-baixo { color: #64748b; }
     .prazos { font-size: 10px; color: #334155; margin-bottom: 4px; }
+    .semdata { margin-top: 8px; border-top: 1px dashed #cfd8e6; padding-top: 6px; font-size: 10px; color: #475569; }
+    .semdata small { display: block; color: #b45309; font-size: 8.5px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }
     .tempo-int { margin-left: 6px; font-size: 9px; color: #94a3b8; }
     .tempo { border-left: 2px solid #dbe3ee; margin-left: 84px; padding-left: 0; }
     .tempo-mes { margin: 10px 0 6px -84px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #164ea6; }

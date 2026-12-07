@@ -26,4 +26,12 @@
     @else
         <div style="font-size:10.5px; color:#64748b; padding:6px 0">Nada aconteceu nesta obra no período escolhido.</div>
     @endif
+    @if(! $resumo && ! empty($a['semData']))
+        <div class="semdata">
+            <small>Sem a data real preenchida (não entram na linha do tempo)</small>
+            @foreach($a['semData'] as $e)
+                <div>{{ $e['texto'] }}@if($e['valor']) · {{ \App\Services\ConsultaGeral::dinheiro($e['valor']) }}@endif{{ $e['cadastro'] ? ' · cadastrado no sistema em ' . $e['cadastro']->format('d/m/Y') : '' }}</div>
+            @endforeach
+        </div>
+    @endif
 </div>
