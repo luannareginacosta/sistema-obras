@@ -20,7 +20,12 @@ class ConsultaGeralController extends Controller
     {
         $tipo = array_key_exists($request->input('tipo'), ConsultaGeral::TIPOS) ? $request->input('tipo') : 'obra';
         $busca = (string) $request->input('q', '');
-        $lista = $this->consulta->lista($tipo, $busca)->withQueryString();
+        $opcoes = $this->consulta->filtros($tipo);
+        $filtros = [];
+        foreach (array_merge(array_keys($opcoes), ['de', 'ate']) as $campo) {
+            $filtros[$campo] = (string) $request->input($campo, '');
+        }
+        $lista = $this->consulta->lista($tipo, $busca, $filtros)->withQueryString();
 
         return view('consulta-geral.index', [
             'contagem' => $this->consulta->contagem(),
@@ -28,6 +33,8 @@ class ConsultaGeralController extends Controller
             'tipo' => $tipo,
             'busca' => $busca,
             'lista' => $lista,
+            'opcoes' => $opcoes,
+            'filtros' => $filtros,
         ]);
     }
 
@@ -50,8 +57,10 @@ class ConsultaGeralController extends Controller
         $situacao = $request->input('situacao') ?: null;
         $vTipo = array_key_exists($request->input('vinculo_tipo'), ConsultaGeral::TIPOS) ? $request->input('vinculo_tipo') : null;
         $vId = $request->integer('vinculo_id') ?: null;
+        $de = $request->input('de') ?: null;
+        $ate = $request->input('ate') ?: null;
 
-        $obras = $this->consulta->obrasDoRelatorio($incluir, $secretariaId, $situacao, $vTipo, $vId);
+        $obras = $this->consulta->obrasDoRelatorio($incluir, $secretariaId, $situacao, $vTipo, $vId, $de, $ate);
         $item = ($vTipo && $vId) ? $this->consulta->ficha($vTipo, $vId) : null;
 
         $porSituacao = $obras->groupBy('situacao')->map->count()->sortDesc();
@@ -70,6 +79,7 @@ class ConsultaGeralController extends Controller
             'O que entra' => $item ? 'Ligadas a: ' . $item['item']['titulo'] : ['obras' => 'Só obras', 'projetos' => 'Só projetos', 'todos' => 'Obras e projetos'][$incluir],
             'Secretaria' => $secretariaId ? ($secretarias->firstWhere('id', $secretariaId)?->nome ?? '—') : 'Todas',
             'Situação' => $situacao ?: 'Todas',
+            'Período (início da obra)' => ($de || $ate) ? (($de ? date('d/m/Y', strtotime($de)) : '…') . ' a ' . ($ate ? date('d/m/Y', strtotime($ate)) : '…')) : 'Todo o período',
             'Município' => session('cliente_nome') ?: (Municipio::first()?->nome ?? '—'),
         ];
 
@@ -83,6 +93,8 @@ class ConsultaGeralController extends Controller
             'situacoes' => $situacoes,
             'secretariaId' => $secretariaId,
             'situacao' => $situacao,
+            'de' => $de,
+            'ate' => $ate,
             'vTipo' => $vTipo,
             'vId' => $vId,
             'item' => $item,

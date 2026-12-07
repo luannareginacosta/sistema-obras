@@ -47,26 +47,48 @@
 
     {{-- LISTA --}}
     <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 p-20">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 p-20 pb-0">
             <h4 class="mb-0 fs-18 fw-bold text-dark">{{ $tipos[$tipo]['nome'] }}</h4>
-
-            <div class="d-flex align-items-center flex-wrap gap-2">
-                <form method="GET" action="{{ route('consulta-geral.index') }}" class="d-flex gap-2" role="search">
-                    <input type="hidden" name="tipo" value="{{ $tipo }}">
-                    <div class="input-group" style="min-width: 300px;">
-                        <span class="input-group-text bg-white"><i class="ri-search-line text-secondary"></i></span>
-                        <input type="search" name="q" value="{{ $busca }}" class="form-control shadow-none" placeholder="{{ $tipos[$tipo]['dica'] }}" aria-label="Buscar">
-                    </div>
-                    <button type="submit" class="btn btn-primary text-white fw-medium px-3">Buscar</button>
-                    @if($busca !== '')
-                        <a href="{{ route('consulta-geral.index', ['tipo' => $tipo]) }}" class="btn btn-light border d-flex align-items-center" title="Limpar busca"><i class="ri-refresh-line"></i></a>
-                    @endif
-                </form>
-                <a href="{{ route('consulta-geral.relatorio') }}" target="_blank" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1">
-                    <i class="ri-printer-line"></i> Relatório geral
-                </a>
-            </div>
+            <a href="{{ route('consulta-geral.relatorio') }}" target="_blank" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1">
+                <i class="ri-printer-line"></i> Relatório geral
+            </a>
         </div>
+
+        {{-- FILTROS --}}
+        <form method="GET" action="{{ route('consulta-geral.index') }}" class="p-20">
+            <input type="hidden" name="tipo" value="{{ $tipo }}">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Busca rápida</label>
+                    <input type="search" name="q" value="{{ $busca }}" class="form-control shadow-none" placeholder="{{ $tipos[$tipo]['dica'] }}">
+                </div>
+                @foreach($opcoes as $campo => [$rotulo, $valores])
+                    <div class="col-6 col-md-3 col-xl-2">
+                        <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">{{ $rotulo }}</label>
+                        <select name="{{ $campo }}" class="form-select shadow-none">
+                            <option value="">Todos</option>
+                            @foreach($valores as $valor => $texto)
+                                <option value="{{ $valor }}" @selected((string) $filtros[$campo] === (string) $valor)>{{ $texto }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endforeach
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data início</label>
+                    <input type="date" name="de" value="{{ $filtros['de'] }}" class="form-control shadow-none">
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data fim</label>
+                    <input type="date" name="ate" value="{{ $filtros['ate'] }}" class="form-control shadow-none">
+                </div>
+                <div class="col-12 col-md-6 col-xl">
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary w-100 fw-bold text-white" style="height: 44px; border-radius: 8px;"><i class="ri-filter-fill me-1"></i> Filtrar</button>
+                        <a href="{{ route('consulta-geral.index', ['tipo' => $tipo]) }}" class="btn btn-light border d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; border-radius: 8px;" title="Limpar filtros"><i class="ri-refresh-line"></i></a>
+                    </div>
+                </div>
+            </div>
+        </form>
 
         <div class="default-table-area mx-minus-1">
             <div class="table-responsive">
@@ -96,7 +118,7 @@
                             <tr>
                                 <td colspan="5" class="text-center text-secondary py-5">
                                     <i class="ri-inbox-line fs-24 d-block mb-1"></i>
-                                    {{ $busca !== '' ? 'Nada encontrado. Confira o que foi digitado.' : 'Ainda não há ' . mb_strtolower($tipos[$tipo]['nome']) . ' cadastrados.' }}
+                                    {{ ($busca !== '' || array_filter($filtros)) ? 'Nada encontrado com esses filtros.' : 'Ainda não há ' . mb_strtolower($tipos[$tipo]['nome']) . ' cadastrados.' }}
                                 </td>
                             </tr>
                         @endforelse

@@ -90,27 +90,98 @@
 
     {{-- VÍNCULOS --}}
     <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
-        <div class="p-20 pb-2">
-            <h4 class="mb-0 fs-18 fw-bold text-dark">O que está ligado a este {{ mb_strtolower($f['tipoNome']) }}</h4>
+        <div class="p-20 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h4 class="mb-0 fs-18 fw-bold text-dark">O que está ligado {{ $f['artigo'] }} {{ mb_strtolower($f['tipoNome']) }}</h4>
         </div>
-        <div class="ps-20 pe-20 pb-2">
-            @foreach($f['historia'] as $h)
-                <div class="cg-vinculo row g-2 py-3">
-                    <div class="col-md-4 col-lg-3 fs-13 fw-bold text-uppercase text-secondary">{{ $h['pergunta'] }}</div>
-                    <div class="col-md-8 col-lg-9">
+
+        {{-- FILTROS DOS VÍNCULOS --}}
+        <div class="p-20 pb-0">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-xl">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Mostrar</label>
+                    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Mostrar">
+                        <button type="button" class="btn btn-sm btn-primary text-white cg-filtro-grupo" data-grupo="">Tudo</button>
+                        @foreach($f['historia'] as $g => $h)
+                            <button type="button" class="btn btn-sm btn-light border cg-filtro-grupo" data-grupo="{{ $g }}">{{ $h['pergunta'] }} <span class="badge bg-secondary bg-opacity-25 text-dark ms-1">{{ count($h['itens']) }}</span></button>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data início</label>
+                    <input type="date" id="cg-de" class="form-control shadow-none">
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="label text-secondary fs-13 fw-bold mb-2 d-block text-uppercase">Data fim</label>
+                    <input type="date" id="cg-ate" class="form-control shadow-none">
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button type="button" id="cg-limpar" class="btn btn-light border d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; border-radius: 8px;" title="Limpar filtros"><i class="ri-refresh-line"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-20 pt-2">
+            @foreach($f['historia'] as $g => $h)
+                <div class="cg-vinculo" data-grupo="{{ $g }}">
+                    <div class="cg-vinculo-pergunta">{{ $h['pergunta'] }}</div>
+                    <div class="cg-vinculo-itens">
                         @forelse($h['itens'] as $x)
-                            <div class="d-flex flex-wrap align-items-center gap-2 {{ ! $loop->last ? 'mb-2' : '' }}">
-                                <a href="{{ route('consulta-geral.ficha', [$x['tipo'], $x['id']]) }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>
-                                <span class="fs-13 text-secondary"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($x['situacao']) }}"></span>{{ $x['situacao'] }}</span>
-                                <span class="fs-13 text-dark fw-medium ms-auto">{{ \App\Services\ConsultaGeral::dinheiro($x['valor']) }}</span>
+                            <div class="cg-item" data-data="{{ $x['data'] }}">
+                                <div class="min-w-0">
+                                    <a href="{{ route('consulta-geral.ficha', [$x['tipo'], $x['id']]) }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>
+                                    <span class="fs-13 text-secondary ms-2"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($x['situacao']) }}"></span>{{ $x['situacao'] }}</span>
+                                    @if($x['data'])<span class="fs-13 text-secondary ms-2">· {{ \Illuminate\Support\Carbon::parse($x['data'])->format('d/m/Y') }}</span>@endif
+                                </div>
+                                <span class="fs-14 text-dark fw-medium text-nowrap">{{ \App\Services\ConsultaGeral::dinheiro($x['valor']) }}</span>
                             </div>
                         @empty
                             <span class="fs-14 text-secondary fst-italic">{{ $h['vazio'] }}</span>
                         @endforelse
+                        @if(count($h['itens']))
+                            <span class="cg-nada fs-14 text-secondary fst-italic" style="display:none">Nada neste período.</span>
+                        @endif
                     </div>
                 </div>
             @endforeach
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+(function () {
+    var grupo = '';
+    var de = document.getElementById('cg-de'), ate = document.getElementById('cg-ate');
+    function aplicar() {
+        document.querySelectorAll('.cg-vinculo').forEach(function (bloco) {
+            bloco.style.display = (grupo === '' || bloco.dataset.grupo === grupo) ? '' : 'none';
+            var visiveis = 0, itens = bloco.querySelectorAll('.cg-item');
+            itens.forEach(function (it) {
+                var d = it.dataset.data || '';
+                var ok = (!de.value || (d && d >= de.value)) && (!ate.value || (d && d <= ate.value));
+                it.style.display = ok ? '' : 'none';
+                if (ok) visiveis++;
+            });
+            var nada = bloco.querySelector('.cg-nada');
+            if (nada) nada.style.display = (itens.length && !visiveis) ? '' : 'none';
+        });
+    }
+    document.querySelectorAll('.cg-filtro-grupo').forEach(function (b) {
+        b.addEventListener('click', function () {
+            grupo = b.dataset.grupo;
+            document.querySelectorAll('.cg-filtro-grupo').forEach(function (x) {
+                var ativo = x === b;
+                x.classList.toggle('btn-primary', ativo); x.classList.toggle('text-white', ativo);
+                x.classList.toggle('btn-light', !ativo); x.classList.toggle('border', !ativo);
+            });
+            aplicar();
+        });
+    });
+    de.addEventListener('change', aplicar); ate.addEventListener('change', aplicar);
+    document.getElementById('cg-limpar').addEventListener('click', function () {
+        de.value = ''; ate.value = ''; document.querySelector('.cg-filtro-grupo[data-grupo=""]').click();
+    });
+})();
+</script>
+@endpush
 @endsection

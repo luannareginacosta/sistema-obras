@@ -13,7 +13,11 @@
     .cg-etapas .feita span.b { background: var(--bs-primary); }
     .cg-etapas .atual { color: #1e293b; font-weight: 700; }
     .cg-etapas .atual span.b { background: #f4be4b; }
+    .cg-vinculo { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; padding: 16px 0; }
     .cg-vinculo + .cg-vinculo { border-top: 1px solid #f1f5f9; }
+    .cg-vinculo-pergunta { font-size: 13px; font-weight: 700; text-transform: uppercase; color: #64748b; padding-top: 2px; }
+    .cg-vinculo-itens { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .cg-item { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
     .cg-vinculo a:hover { text-decoration: underline !important; }
-    @media (max-width: 760px) { .cg-etapas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .cg-etapas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cg-vinculo { grid-template-columns: 1fr; gap: 6px; } }
 </style>

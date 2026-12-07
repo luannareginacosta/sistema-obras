@@ -31,13 +31,20 @@ class ConsultaGeral
         'medicao'   => ['nome' => 'Medições',   'icone' => 'ri-ruler-2-line',        'cor' => 'secondary', 'um' => 'Medição',   'dica' => 'Procure pela obra ou pela competência'],
     ];
 
+    /** Coluna de data usada nos filtros de periodo (data inicio / data fim). */
+    public const DATA = [
+        'obra' => 'data_inicio', 'projeto' => 'data_inicio', 'convenio' => 'vigencia_inicio',
+        'licitacao' => 'data_abertura', 'contrato' => 'data_inicio', 'medicao' => 'data_inicio',
+    ];
+
     public const ETAPAS = ['Projeto', 'Dinheiro garantido', 'Licitação', 'Empresa contratada', 'Em obra', 'Concluída'];
 
     /* ===================== LISTA ===================== */
 
-    public function lista(string $tipo, string $busca, int $porPagina = 25): LengthAwarePaginator
+    public function lista(string $tipo, string $busca, array $f = [], int $porPagina = 25): LengthAwarePaginator
     {
         $b = trim($busca);
+        $f = array_filter($f, fn ($v) => $v !== null && $v !== '');
         $like = '%' . $b . '%';
 
         switch ($tipo) {
@@ -51,6 +58,10 @@ class ConsultaGeral
                     $q->where(fn ($w) => $w->where('objeto', 'like', $like)
                         ->orWhereHas('secretaria', fn ($s) => $s->where('nome', 'like', $like)));
                 }
+                if (isset($f['situacao'])) $q->where('situacao', $f['situacao']);
+                if (isset($f['secretaria'])) $q->where('secretaria_id', $f['secretaria']);
+                if (isset($f['dinheiro'])) $f['dinheiro'] === 'com' ? $q->whereNotNull('convenio_id') : $q->whereNull('convenio_id');
+                $this->periodo($q, $tipo, $f);
                 $p = $q->orderBy('objeto')->paginate($porPagina);
                 $p->setCollection($p->getCollection()->map(fn (Obra $o) => $this->linhaObra($o)));
                 return $p;
@@ -62,6 +73,9 @@ class ConsultaGeral
                         ->orWhere('objeto_resumido', 'like', $like)
                         ->orWhereHas('concedente', fn ($c) => $c->where('descricao', 'like', $like)->orWhere('sigla', 'like', $like)));
                 }
+                if (isset($f['situacao'])) $q->where('situacao', $f['situacao']);
+                if (isset($f['concedente'])) $q->where('concedente_id', $f['concedente']);
+                $this->periodo($q, $tipo, $f);
                 $p = $q->orderByDesc('id')->paginate($porPagina);
                 $p->setCollection($p->getCollection()->map(fn (Convenio $c) => $this->linhaConvenio($c)));
                 return $p;
@@ -73,6 +87,9 @@ class ConsultaGeral
                         ->orWhere('objeto', 'like', $like)
                         ->orWhere('modalidade', 'like', $like));
                 }
+                if (isset($f['situacao'])) $q->where(fn ($w) => $w->where('status', $f['situacao'])->orWhere(fn ($x) => $x->whereNull('status')->where('situacao', $f['situacao'])));
+                if (isset($f['modalidade'])) $q->where('modalidade', $f['modalidade']);
+                $this->periodo($q, $tipo, $f);
                 $p = $q->orderByDesc('id')->paginate($porPagina);
                 $p->setCollection($p->getCollection()->map(fn (Licitacao $l) => $this->linhaLicitacao($l)));
                 return $p;
@@ -84,6 +101,8 @@ class ConsultaGeral
                         ->orWhereHas('empresaParticipante.agente', fn ($a) => $a->where('nome', 'like', $like))
                         ->orWhereHas('obra', fn ($o) => $o->where('objeto', 'like', $like)));
                 }
+                if (isset($f['situacao'])) $q->where('status', $f['situacao']);
+                $this->periodo($q, $tipo, $f);
                 $p = $q->orderByDesc('id')->paginate($porPagina);
                 $p->setCollection($p->getCollection()->map(fn (Contrato $c) => $this->linhaContrato($c)));
                 return $p;
@@ -96,10 +115,48 @@ class ConsultaGeral
                         ->orWhere('numero', 'like', $like)
                         ->orWhereHas('obra', fn ($o) => $o->where('objeto', 'like', $like)));
                 }
+                if (($f['pagamento'] ?? '') === 'com') $q->whereHas('pagamentos');
+                if (($f['pagamento'] ?? '') === 'sem') $q->whereDoesntHave('pagamentos');
+                $this->periodo($q, $tipo, $f);
                 $p = $q->orderByDesc('id')->paginate($porPagina);
                 $p->setCollection($p->getCollection()->map(fn (Medicao $m) => $this->linhaMedicao($m)));
                 return $p;
         }
+    }
+
+    /** Os filtros de cada tipo: [campo => [rotulo, [valor => texto]]]. */
+    public function filtros(string $tipo): array
+    {
+        $lista = fn ($valores) => collect($valores)->filter()->unique()->sort()->mapWithKeys(fn ($v) => [$v => $v])->all();
+        $todos = fn (string $rotulo, array $opcoes) => [$rotulo, $opcoes];
+        try {
+            switch ($tipo) {
+                case 'obra':
+                case 'projeto':
+                    $base = Obra::query();
+                    $tipo === 'projeto' ? $base->where('VProjeto', 'S') : $base->where(fn ($w) => $w->where('VProjeto', '!=', 'S')->orWhereNull('VProjeto'));
+                    return [
+                        'situacao' => $todos('Situação', $lista((clone $base)->distinct()->pluck('situacao'))),
+                        'secretaria' => $todos('Secretaria', \App\Models\Secretaria::orderBy('nome')->pluck('nome', 'id')->all()),
+                        'dinheiro' => $todos('Convênio', ['com' => 'Com convênio', 'sem' => 'Sem convênio']),
+                    ];
+                case 'convenio':
+                    return [
+                        'situacao' => $todos('Situação', $lista(Convenio::distinct()->pluck('situacao'))),
+                        'concedente' => $todos('Quem paga', \App\Models\Concedente::whereIn('id', Convenio::distinct()->pluck('concedente_id')->filter())->orderBy('descricao')->pluck('descricao', 'id')->all()),
+                    ];
+                case 'licitacao':
+                    return [
+                        'situacao' => $todos('Situação', $lista(Licitacao::distinct()->pluck('status')->merge(Licitacao::whereNull('status')->distinct()->pluck('situacao')))),
+                        'modalidade' => $todos('Modalidade', $lista(Licitacao::distinct()->pluck('modalidade'))),
+                    ];
+                case 'contrato':
+                    return ['situacao' => $todos('Situação', collect($lista(Contrato::distinct()->pluck('status')))->map(fn ($v) => ucfirst($v))->all())];
+                case 'medicao':
+                    return ['pagamento' => $todos('Pagamento', ['sem' => 'A pagar (sem pagamento)', 'com' => 'Com pagamento'])];
+            }
+        } catch (\Throwable $e) {}
+        return [];
     }
 
     /** Quantos itens de cada tipo existem na base (para os cards do topo). */
@@ -242,6 +299,7 @@ class ConsultaGeral
         return [
             'tipo'     => $tipo,
             'tipoNome' => self::TIPOS[$tipo]['um'],
+            'artigo'   => in_array($tipo, ['obra', 'licitacao', 'medicao']) ? 'a esta' : 'a este',
             'item'     => $linha,
             'etapa'    => $etapa,
             'numeros'  => $numeros,
@@ -283,6 +341,14 @@ class ConsultaGeral
         return new Lista(collect($itens)->filter()->unique(fn ($m) => $m->getKey())->values()->all());
     }
 
+    /** Filtro de periodo: de (data inicio) e ate (data fim), na coluna de data do tipo. */
+    private function periodo($q, string $tipo, array $f): void
+    {
+        $col = $q->getModel()->getTable() . '.' . self::DATA[$tipo];
+        if (! empty($f['de']) && strtotime($f['de'])) $q->whereDate($col, '>=', $f['de']);
+        if (! empty($f['ate']) && strtotime($f['ate'])) $q->whereDate($col, '<=', $f['ate']);
+    }
+
     private function pergunta(string $pergunta, Collection $itens, string $vazio): array
     {
         return ['pergunta' => $pergunta, 'itens' => $itens->values()->all(), 'vazio' => $vazio];
@@ -299,7 +365,7 @@ class ConsultaGeral
     /* ===================== RELATORIO GERAL ===================== */
 
     /** Obras do relatorio. $incluir: obras|projetos|todos. Se vier um item (tipo/id), so as obras ligadas a ele. */
-    public function obrasDoRelatorio(string $incluir, ?int $secretariaId, ?string $situacao, ?string $vTipo, ?int $vId): Collection
+    public function obrasDoRelatorio(string $incluir, ?int $secretariaId, ?string $situacao, ?string $vTipo, ?int $vId, ?string $de = null, ?string $ate = null): Collection
     {
         $q = Obra::with(['secretaria', 'tipoObra', 'fonteRecurso', 'convenio.concedente', 'licitacao',
             'contratos.empresaParticipante.agente', 'medicoes.pagamentos']);
@@ -312,6 +378,7 @@ class ConsultaGeral
             if ($incluir === 'obras') $q->where(fn ($w) => $w->where('VProjeto', '!=', 'S')->orWhereNull('VProjeto'));
         }
         if ($secretariaId) $q->where('secretaria_id', $secretariaId);
+        $this->periodo($q, 'obra', ['de' => $de, 'ate' => $ate]);
         if ($situacao) $q->where('situacao', $situacao);
 
         $obras = $q->orderBy('objeto')->get();
@@ -383,6 +450,7 @@ class ConsultaGeral
             'sub' => $o->secretaria?->nome ?: ($o->tipoObra?->nome ?: ''),
             'situacao' => $o->situacao ?: ($projeto ? 'Só no papel' : 'Sem situação'),
             'valor' => (float) ($o->valor_contrato > 0 ? $o->valor_contrato : $o->valor_estimado),
+            'data' => $o->data_inicio ? \Illuminate\Support\Carbon::parse($o->data_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('obras.show', $o->id),
         ];
     }
@@ -396,6 +464,7 @@ class ConsultaGeral
             'sub' => $c->concedente?->descricao ?: ($c->objeto_resumido ?: ''),
             'situacao' => $c->situacao ?: ($c->vigencia_fim ? 'Vale até ' . $c->vigencia_fim->format('m/Y') : 'Sem situação'),
             'valor' => (float) $c->valor_global,
+            'data' => $c->vigencia_inicio ? \Illuminate\Support\Carbon::parse($c->vigencia_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('convenios.show', $c->id),
         ];
     }
@@ -409,6 +478,7 @@ class ConsultaGeral
             'sub' => $l->objeto ?: '',
             'situacao' => $l->status ?: ($l->situacao ?: 'Sem situação'),
             'valor' => (float) ($l->valor_homologado > 0 ? $l->valor_homologado : $l->valor_estimado),
+            'data' => $l->data_abertura ? \Illuminate\Support\Carbon::parse($l->data_abertura)->format('Y-m-d') : null,
             'cadastro' => $this->rota('licitacoes.show', $l->id),
         ];
     }
@@ -423,6 +493,7 @@ class ConsultaGeral
             'sub' => 'Contrato ' . ($c->numero ?: '#' . $c->id) . ($c->obra ? ' · ' . $c->obra->objeto : ''),
             'situacao' => $c->status ? ucfirst($c->status) : 'Sem situação',
             'valor' => $this->valorContrato($c),
+            'data' => $c->data_inicio ? \Illuminate\Support\Carbon::parse($c->data_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('contratos.show', $c->id),
         ];
     }
@@ -432,7 +503,9 @@ class ConsultaGeral
         $valor = (float) $m->valor_medicao;
         $pago = (float) $m->pagamentos->sum('valor_pago');
         $situacao = $pago <= 0 ? 'A pagar' : ($pago + 0.009 >= $valor ? 'Paga' : 'Paga em parte');
-        $titulo = ($m->numero ? $m->numero . 'ª medição' : 'Medição #' . $m->id) . ($m->competencia ? ' (' . $m->competencia . ')' : '');
+        $num = trim((string) $m->numero);
+        $titulo = $num === '' ? 'Medição #' . $m->id : (ctype_digit($num) ? (int) $num . 'ª medição' : $num);
+        $titulo .= $m->competencia ? ' (' . $m->competencia . ')' : '';
         return [
             'tipo' => 'medicao',
             'id' => $m->id,
@@ -440,6 +513,7 @@ class ConsultaGeral
             'sub' => $m->obra?->objeto ?: ($m->contrato ? 'Contrato ' . $m->contrato->numero : ''),
             'situacao' => $situacao,
             'valor' => $valor,
+            'data' => $m->data_inicio ? \Illuminate\Support\Carbon::parse($m->data_inicio)->format('Y-m-d') : null,
             'cadastro' => $this->rota('medicoes.show', $m->id),
         ];
     }

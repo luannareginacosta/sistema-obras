@@ -99,6 +99,8 @@
                 <option value="{{ $s }}" @selected($situacao === $s)>{{ $s }}</option>
             @endforeach
         </select>
+        <label style="font-size:12px; color:#475569">Data início <input type="date" name="de" value="{{ $de }}" style="height:36px; border:1px solid #cfd8e6; border-radius:6px; padding:0 6px"></label>
+        <label style="font-size:12px; color:#475569">Data fim <input type="date" name="ate" value="{{ $ate }}" style="height:36px; border:1px solid #cfd8e6; border-radius:6px; padding:0 6px"></label>
         <button type="submit" class="btn btn-claro">Atualizar</button>
         <button type="button" class="btn btn-azul" onclick="window.print()">Imprimir / salvar PDF</button>
     </form>
@@ -125,7 +127,7 @@
 
     <section class="caixa">
         <div class="caixa-titulo">Parâmetros de emissão</div>
-        <div class="grade" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+        <div class="grade" style="grid-template-columns: repeat(5, minmax(0, 1fr))">
             @foreach($parametros as $rotulo => $valor)
                 <div><small>{{ $rotulo }}</small><strong>{{ $valor }}</strong></div>
             @endforeach
