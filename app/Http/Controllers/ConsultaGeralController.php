@@ -183,12 +183,24 @@ class ConsultaGeralController extends Controller
             ? route('consulta-geral.ficha', [$item['tipo'], $item['item']['id']])
             : route('consulta-geral.index', array_filter(array_merge(['tipo' => $geral ? 'tudo' : $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== ''));
 
+        // Nome sugerido ao salvar o PDF (o navegador usa o titulo da pagina)
+        $assunto = $item ? $item['item']['titulo']
+            : ($obras->count() === 1 ? $obras->first()->titulo
+            : ($geral ? 'Relatório geral' : ($tabela['titulo'] ?? 'Relatório das obras')));
+        $periodoArq = ($filtros['de'] ?? '') !== '' || ($filtros['ate'] ?? '') !== ''
+            ? ' - ' . (($filtros['de'] ?? '') !== '' ? date('d-m-Y', strtotime($filtros['de'])) : 'início') . ' a ' . (($filtros['ate'] ?? '') !== '' ? date('d-m-Y', strtotime($filtros['ate'])) : 'hoje')
+            : '';
+        $nomeArquivo = ($modo === 'resumo' ? 'Resumo' : 'Completo') . ' - '
+            . \Illuminate\Support\Str::limit(trim(preg_replace('~[\\\\/:*?"<>|#&\']+~u', ' ', $assunto)), 90, '')
+            . $periodoArq;
+
         return view('consulta-geral.relatorio', [
             'obras' => $obras,
             'resumo' => $resumo,
             'porSituacao' => $porSituacao,
             'parametros' => $parametros,
             'item' => $item,
+            'nomeArquivo' => preg_replace('/\s+/', ' ', $nomeArquivo),
             'tabela' => $tabela,
             'tempo' => $tempo,
             'andamentos' => $andamentos,
