@@ -238,12 +238,12 @@ class ObrasController extends Controller
             // Soma o campo 'valor_estimado' de todas as novas OSs enviadas no array
             $somaNovasOrdens = array_sum(array_column($ordens, 'valor_estimado'));
 
-            if ($somaNovasOrdens > $valorMaximoPermitido) {
+            if (round((float) $somaNovasOrdens * 100) > round((float) $valorMaximoPermitido * 100)) {
                 // Lança uma exceção para travar o salvamento e avisar o usuário
-                throw new \Exception(
-                    "O valor total das Ordens de Serviço (R$ " . number_format($somaNovasOrdens, 2, ',', '.') .
-                    ") excede o valor final do contrato (R$ " . number_format($valorMaximoPermitido, 2, ',', '.') . ")."
-                );
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'ordens_servico' => "O valor total das Ordens de Serviço (R$ " . number_format($somaNovasOrdens, 2, ',', '.') .
+                    ") excede o valor final do contrato (R$ " . number_format($valorMaximoPermitido, 2, ',', '.') . ").",
+                ]);
             }
         }
 

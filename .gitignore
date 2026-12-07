@@ -22,3 +22,8 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+._*
+*.bak
+.env.*
+!.env.example
+/tmp

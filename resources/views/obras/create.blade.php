@@ -36,6 +36,11 @@
                 <a href="{{ route('obras.index') }}" class="btn btn-light border btn-sm text-secondary">Voltar</a>
             </div>
 
+            @if($errors->any())
+                <div class="alert alert-danger" id="erros-form-obra">
+                    @foreach($errors->all() as $erro)<div>{{ $erro }}</div>@endforeach
+                </div>
+            @endif
             <form id="formObra" method="POST" enctype="multipart/form-data"
                   action="{{ $isEdit ? route('obras.update', $obra->id) : route('obras.store') }}">
                 @csrf
