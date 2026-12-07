@@ -1,3 +1,4 @@
+{{-- Tela de login (mesmo modelo do SGF) --}}
 @extends('layouts.auththeme')
 
 @section('content')
@@ -119,12 +120,9 @@
 
                 {{-- Header --}}
                 <div class="text-center mb-5">
-                    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
-                        <img src="{{ asset('assets/images/capacete-obras.png') }}" alt="Logo" style="height: 42px; width: auto;">
-                        <h1 class="h4 mb-0 fw-bold text-dark" style="letter-spacing: -0.5px;">
-                            SGO-<span id="logo-accent" class="text-primary">Obras</span>
-                        </h1>
-                    </div>
+                    <h1 class="mb-3">
+                        <img src="{{ asset('assets/images/sgo-logo.png') }}" alt="SGO Obras" style="height: 72px; width: auto;">
+                    </h1>
                     <p class="text-muted-custom fs-14" id="login-subtitle">Painel Administrativo do Servidor</p>
                 </div>
 
@@ -209,8 +207,8 @@
                     subtitle.textContent = 'Painel Administrativo do Servidor';
                     btnSubmit.classList.remove('btn-modern-warning');
                     btnSubmit.classList.add('btn-modern-primary');
-                    logoAccent.classList.remove('text-warning');
-                    logoAccent.classList.add('text-primary');
+                    logoAccent?.classList.remove('text-warning');
+                    logoAccent?.classList.add('text-primary');
                 } else {
                     hidTipo.value = '1';
                     btnEmp.classList.add('active');
@@ -218,8 +216,8 @@
                     subtitle.textContent = 'Portal do Fornecedor & Empresa';
                     btnSubmit.classList.remove('btn-modern-primary');
                     btnSubmit.classList.add('btn-modern-warning');
-                    logoAccent.classList.remove('text-primary');
-                    logoAccent.classList.add('text-warning');
+                    logoAccent?.classList.remove('text-primary');
+                    logoAccent?.classList.add('text-warning');
                 }
             }
 

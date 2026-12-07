@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Registrando o novo Middleware de verificação de Município na Sessão
         $middleware->alias([
             'check.municipio' => \App\Http\Middleware\CheckSelectedMunicipio::class,
+            'master' => \App\Http\Middleware\EnsureUserIsMaster::class,
+            // Área administrativa: só com a senha do administrativo (bases, Central de Atualizações e Cobranças)
+            'administrativo' => \App\Http\Middleware\LiberaAdministrativo::class,
         ]);
 
         // Se você não for mais usar a conexão dinâmica (múltiplos bancos),

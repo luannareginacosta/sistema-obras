@@ -1,4 +1,4 @@
-@extends('layouts.template')
+@extends('layouts.administrativo')
 
 @section('content')
     @php
@@ -15,24 +15,7 @@
     @endphp
 
     <div class="main-content-container overflow-hidden">
-        {{-- HEADER E BREADCRUMB --}}
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 mt-1">
-            <h3 class="mb-0 fw-bold">Gestão de Bases (Clientes)</h3>
-
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb align-items-center mb-0 lh-1">
-                    <li class="breadcrumb-item">
-                        <a href="{{ route('home') }}" class="d-flex align-items-center text-decoration-none">
-                            <i class="ri-home-8-line fs-15 text-primary me-1"></i>
-                            <span class="text-body fs-14 hover">Dashboard</span>
-                        </a>
-                    </li>
-                    <li class="breadcrumb-item active" aria-current="page">
-                        <span class="text-secondary fs-14">Bases</span>
-                    </li>
-                </ol>
-            </nav>
-        </div>
+        <x-sgf.cabecalho :titulo="'Gestão de Bases (Clientes)'" icone="ri-community-line" :inicio="false" :caminho="['Administrativo' => route('administrativo.index'), 'Bases' => null]" />
 
         {{-- CARDS DE RESUMO (KPIs) --}}
         <div class="row g-3 mb-4">
@@ -91,7 +74,7 @@
                     </form>
 
                     <a href="{{ route('clientes.create') }}" class="bg-transparent text-primary fs-16 border-0 p-0 text-decoration-none fw-medium">
-                        <span class="material-symbols-outlined position-relative top-5">add</span> Nova Base
+                        <i class="ri-add-line position-relative top-5"></i> Nova Base
                     </a>
                 </div>
             </div>
@@ -140,12 +123,16 @@
                                 </td>
                                 <td class="pe-20 text-end">
                                     <div class="d-flex justify-content-end" style="gap: 12px;">
+                                        {{-- Botão Editar --}}
                                         <a href="{{ route('clientes.edit', $c) }}" title="Editar Configurações">
-                                            <i class="material-symbols-outlined fs-20 text-body">settings</i>
+                                            <i class="ri-settings-3-line fs-20 text-body"></i>
                                         </a>
+
+                                        {{-- Botão Visualizar --}}
                                         <a href="#" title="Visualizar Base" class="text-primary">
-                                            <i class="material-symbols-outlined fs-20">open_in_new</i>
+                                            <i class="ri-external-link-line fs-20"></i>
                                         </a>
+
                                     </div>
                                 </td>
                             </tr>

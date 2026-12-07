@@ -1,4 +1,4 @@
-@extends('layouts.template')
+@extends('layouts.administrativo')
 
 @section('content')
     @php
@@ -9,16 +9,7 @@
     @endphp
 
     <div class="main-content-container overflow-hidden">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 mt-1">
-            <h3 class="mb-0 fw-bold">{{ $title }}</h3>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb align-items-center mb-0 lh-1">
-                    <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-decoration-none"><i class="ri-home-8-line fs-15 text-primary me-1"></i>Dashboard</a></li>
-                    <li class="breadcrumb-item"><a href="{{ route('clientes.index') }}" class="text-decoration-none">Bases</a></li>
-                    <li class="breadcrumb-item active"><span>{{ $isEdit ? 'Gerenciar' : 'Criar' }}</span></li>
-                </ol>
-            </nav>
-        </div>
+        <x-sgf.cabecalho :titulo="$title" icone="ri-community-line" :inicio="false" :caminho="['Administrativo' => route('administrativo.index'), 'Bases' => route('clientes.index'), $isEdit ? 'Gerenciar' : 'Criar' => null]" />
 
         <div class="row">
             {{-- FORMULÁRIO PRINCIPAL --}}
@@ -62,20 +53,14 @@
                                 </select>
                             </div>
 
-                            {{-- SEÇÃO ADMIN MESTRE (APENAS NO NOVO) --}}
+                            {{-- O usuário mestre autenticado será vinculado automaticamente. --}}
                             @if(!$isEdit)
-                                <div class="col-12 mt-3"><h3 class="mb-20 text-primary border-top pt-4">Criar Usuário Master</h3></div>
-                                <div class="col-lg-12 mb-20">
-                                    <label class="label fs-16 mb-2">Nome do Administrador</label>
-                                    <input type="text" name="name_admin" class="form-control" placeholder="Nome Completo">
-                                </div>
-                                <div class="col-lg-6 mb-20">
-                                    <label class="label fs-16 mb-2">E-mail</label>
-                                    <input type="email" name="email_admin" class="form-control" placeholder="admin@municipio.com">
-                                </div>
-                                <div class="col-lg-6 mb-20">
-                                    <label class="label fs-16 mb-2">Senha Inicial</label>
-                                    <input type="password" name="password_admin" class="form-control" placeholder="Mínimo 6 dígitos">
+                                <div class="col-12 mt-3">
+                                    <div class="alert alert-primary border-0 mb-0" role="alert">
+                                        <i class="ri-user-add-line me-1"></i>
+                                        Seu usuário <strong>{{ auth()->user()->name }}</strong>
+                                        ({{ auth()->user()->email }}) será vinculado automaticamente como administrador desta base.
+                                    </div>
                                 </div>
                             @endif
 

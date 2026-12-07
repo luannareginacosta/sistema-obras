@@ -1,46 +1,97 @@
 @extends('layouts.auththeme')
+
+@section('title', 'Escolher base | SGObras')
+@section('hideThemeControls', true)
+
 @section('content')
-    <div class="container d-flex justify-content-center align-items-center vh-100">
-        <div class="card p-4 rounded-10 shadow-sm border-0 bg-white" style="width: 100%; max-width: 450px;">
-            <div class="text-center mb-4">
-                <h4 class="fw-bold text-dark">Selecione a Unidade</h4>
-                <p class="text-muted fs-14">Sua conta possui múltiplos acessos. Escolha o município que deseja gerenciar agora:</p>
-            </div>
+    <main class="base-picker">
+        <div class="base-picker__shell">
+            @include('auth._seletor-topo')
 
-            <div class="d-grid gap-3">
-                @foreach($municipios as $m)
-                    <a href="{{ route('municipio.selecionar', $m->id) }}"
-                       class="btn btn-outline-light border text-dark py-3 px-4 d-flex justify-content-between align-items-center rounded-10 hover-select">
-                        <div class="d-flex align-items-center">
-                            <div class="bg-primary bg-opacity-10 p-2 rounded-8 me-3">
-                                <i class="ri-government-line text-primary fs-20"></i>
+            <section class="base-picker__content">
+                <div class="base-picker__intro">
+                    <span class="eyebrow">Ambiente de trabalho</span>
+                    <h1>Qual base você deseja acessar?</h1>
+                    <p>Selecione um município para continuar. Você poderá trocar de base novamente pelo menu do sistema.</p>
+                </div>
+
+                <div class="base-grid">
+                    @foreach($municipios as $m)
+                        <a href="{{ route('municipio.selecionar', $m->id) }}" class="base-card">
+                            <span class="base-card__icon">
+                                @if($m->logo)
+                                    <img src="{{ Storage::url($m->logo) }}" alt="">
+                                @else
+                                    <i class="ri-government-line"></i>
+                                @endif
+                            </span>
+                            <span class="base-card__body">
+                                <small>Município</small>
+                                <strong>{{ $m->nome }}</strong>
+                            </span>
+                            <span class="base-card__arrow"><i class="ri-arrow-right-line"></i></span>
+                        </a>
+                    @endforeach
+                </div>
+
+                <footer class="base-picker__footer base-picker__footer--tres">
+                    <span><i class="ri-shield-check-line"></i> Acesso seguro</span>
+
+                    {{-- Administrativo (so Master), pequeno no meio do rodape: o clique pede a senha do
+                         administrativo ali mesmo e abre as bases dos municipios, a Central de Atualizacoes e
+                         as Cobrancas. Sem JavaScript, o link abre /administrativo, que tambem pede a senha. --}}
+                    @if(auth()->user()?->VTipoUser === 'A')
+                        @php
+                            $administrativo = app(\App\Services\Administrativo\SenhaAdministrativo::class);
+                            $abrirAdministrativo = session('administrativo_aberto') || $errors->has('senha');
+                        @endphp
+                        @if($administrativo->liberado())
+                            <a href="{{ route('administrativo.index') }}" class="picker-admin" title="Área administrativa liberada">
+                                <i class="ri-lock-unlock-line"></i> Administrativo
+                            </a>
+                        @else
+                            <div class="picker-admin-area {{ $abrirAdministrativo ? 'is-aberto' : '' }}" data-administrativo>
+                                <a href="{{ route('administrativo.index') }}" class="picker-admin" data-administrativo-abrir title="Pede a senha do administrativo">
+                                    <i class="ri-lock-2-line"></i> Administrativo
+                                </a>
+                                <form method="POST" action="{{ route('administrativo.entrar') }}" class="picker-admin-senha">
+                                    @csrf
+                                    <input type="hidden" name="ir" value="administrativo">
+                                    <input type="text" name="usuario_administrativo" value="Administrativo SGO" autocomplete="username" hidden readonly tabindex="-1">
+                                    <input type="password" name="senha" placeholder="Senha do administrativo" aria-label="Senha do administrativo" autocomplete="current-password" maxlength="200" required>
+                                    <button type="submit" title="Entrar"><i class="ri-arrow-right-line"></i></button>
+                                </form>
+                                @error('senha')<small class="picker-admin-erro">{{ $message }}</small>@enderror
+                                @unless($administrativo->definida())<small class="picker-admin-erro">A senha ainda não foi definida no servidor.</small>@endunless
                             </div>
-                            <span class="fw-bold">{{ $m->nome }}</span>
-                        </div>
-                        <i class="ri-arrow-right-s-line text-muted fs-20"></i>
-                    </a>
-                @endforeach
-            </div>
+                        @endif
+                    @else
+                        <span aria-hidden="true"></span>
+                    @endif
 
-            <div class="text-center mt-5">
-                <a href="{{ route('logout') }}" class="text-danger text-decoration-none fs-13 fw-medium"
-                   onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                    <i class="ri-logout-box-r-line me-1"></i> Sair do Sistema
-                </a>
-                <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
-                    @csrf
-                </form>
-            </div>
+                    <span>{{ $municipios->count() }} {{ $municipios->count() === 1 ? 'base disponível' : 'bases disponíveis' }}</span>
+                </footer>
+            </section>
         </div>
-    </div>
+    </main>
 
-    <style>
-        .hover-select:hover {
-            background-color: #f8f9fa !important;
-            border-color: #0d6efd !important;
-            transform: translateY(-2px);
-            transition: all 0.2s;
-        }
-        .rounded-8 { border-radius: 8px; }
-    </style>
+    @include('auth._seletor-estilo')
+
+    @if(auth()->user()?->VTipoUser === 'A')
+        <script>
+            // Administrativo (rodape): o clique troca o link pelo campo da senha; Esc volta ao link
+            document.querySelectorAll('[data-administrativo]').forEach(function (area) {
+                var campo = area.querySelector('input[name=senha]');
+                area.querySelector('[data-administrativo-abrir]').addEventListener('click', function (evento) {
+                    evento.preventDefault();
+                    area.classList.add('is-aberto');
+                    campo.focus();
+                });
+                campo.addEventListener('keydown', function (evento) {
+                    if (evento.key === 'Escape') { area.classList.remove('is-aberto'); }
+                });
+                if (area.classList.contains('is-aberto')) { campo.focus(); }
+            });
+        </script>
+    @endif
 @endsection

@@ -6,7 +6,6 @@ use App\Models\Cliente;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -81,22 +80,20 @@ class ClienteController extends Controller
         return back()->with('success', 'Acesso de ' . $user->name . ' removido.');
     }
     /**
-     * Salvar Nova Base + Admin
+     * Salvar nova base e vincular o usuário mestre autenticado.
      */
     public function store(Request $request)
     {
         $request->validate([
-            'nome'           => 'required|string|max:255',
-            'rota'           => 'required|string|max:100|unique:clientes,rota',
-            'logo'           => 'nullable|image|max:2048',
-            // Validação do Usuário Mestre
-            'name_admin'     => 'required|string|max:255',
-            'email_admin'    => 'required|email|unique:users,email',
-            'password_admin' => 'required|min:6',
+            'nome' => 'required|string|max:255',
+            'rota' => 'required|string|max:100|unique:clientes,rota',
+            'logo' => 'nullable|image|max:2048',
         ]);
 
+        $user = $request->user();
+
         try {
-            DB::transaction(function () use ($request) {
+            DB::transaction(function () use ($request, $user) {
                 // 1. Criar o Município/Base
                 $cliente = Cliente::create([
                     'nome'   => $request->nome,
@@ -110,22 +107,15 @@ class ClienteController extends Controller
                     $cliente->update(['logo' => $path]);
                 }
 
-                // 3. Criar o Primeiro Usuário
-                $user = User::create([
-                    'name'     => $request->name_admin,
-                    'email'    => $request->email_admin,
-                    'password' => Hash::make($request->password_admin),
-                ]);
-
-                // 4. Atalho: Vínculo automático na cliente_user com permissão admin
+                // 3. Vincula automaticamente o usuário mestre que criou a base.
                 $user->clientes()->attach($cliente->id, [
-                    'permissao'  => 'admin', // Aqui já define como o manda-chuva da base
+                    'permissao'  => 'admin',
                     'created_at' => now(),
                     'updated_at' => now()
                 ]);
             });
 
-            return redirect()->route('clientes.index')->with('success', 'Base e Usuário Admin criados com sucesso!');
+            return redirect()->route('clientes.index')->with('success', 'Base criada e vinculada ao seu usuário com sucesso!');
 
         } catch (\Exception $e) {
             return back()->withInput()->withErrors(['erro' => 'Falha ao processar: ' . $e->getMessage()]);
@@ -138,35 +128,4 @@ class ClienteController extends Controller
     /**
      * Atualizar Base
      */
-    public function update(Request $request, Cliente $cliente)
-    {
-        $request->validate([
-            'nome'   => 'required|string|max:255',
-            'rota'   => 'required|string|max:100|unique:clientes,rota,' . $cliente->id,
-            'status' => 'required|in:ativo,bloqueado',
-            'logo'   => 'nullable|image|max:2048',
-        ]);
-
-        try {
-            $cliente->update([
-                'nome'   => $request->nome,
-                'rota'   => Str::slug($request->rota),
-                'status' => $request->status,
-            ]);
-
-            if ($request->hasFile('logo')) {
-                // Remove a antiga se existir
-                if ($cliente->logo) {
-                    Storage::disk('public')->delete($cliente->logo);
-                }
-                $path = $request->file('logo')->store('logos', 'public');
-                $cliente->update(['logo' => $path]);
-            }
-
-            return redirect()->route('clientes.index')->with('success', 'Base atualizada!');
-
-        } catch (\Exception $e) {
-            return back()->withInput()->withErrors(['erro' => 'Erro: ' . $e->getMessage()]);
-        }
-    }
 }

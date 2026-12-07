@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdministrativoController;
 use App\Http\Controllers\AgenteController;
 use App\Http\Controllers\AuthController; // <--- Adicione esta linha
 use App\Http\Controllers\ChecklistController;
@@ -36,16 +37,31 @@ use Illuminate\Support\Facades\Route;
 // Login
 Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('login', [AuthController::class, 'login'])->name('login.store');
-Route::resource('clientes', \App\Http\Controllers\ClienteController::class);
-// Register
 
-Route::post('clientes/{cliente}/vincular', [ClienteController::class, 'vincularUsuario'])->name('clientes.vincular');
+/*
+|--------------------------------------------------------------------------
+| Área administrativa (só Master, com a senha do administrativo)
+|--------------------------------------------------------------------------
+| Link "Administrativo" no rodapé da tela de escolher a base: bases dos municípios com as obras,
+| Central de Atualizações e Cobranças. A senha é só do administrativo (não é a do login):
+| fica em sgo_configuracoes (database/sql/2026-11-26-administrativo.sql) e é definida no
+| servidor com "php artisan sgo:senha-administrativo". Vale 30 minutos sem uso.
+*/
+Route::middleware(['auth', 'master'])->prefix('administrativo')->name('administrativo.')->group(function () {
+    Route::get('/', [AdministrativoController::class, 'index'])->name('index'); // bloqueada: pede a senha
+    Route::post('/entrar', [AdministrativoController::class, 'entrar'])->name('entrar');
+    Route::post('/bloquear', [AdministrativoController::class, 'bloquear'])->name('bloquear');
+    Route::post('/trocar-senha', [AdministrativoController::class, 'trocarSenha'])->middleware('administrativo')->name('trocar-senha');
+});
 
-// Atualizar permissão de um vínculo existente
-Route::post('clientes/{cliente}/usuarios/{user}/update-permissao', [ClienteController::class, 'updatePermissao'])->name('clientes.usuarios.update');
+// Bases dos municípios (gestão): antes ficavam abertas, sem login. Agora só na área administrativa.
+Route::middleware(['auth', 'master', 'administrativo'])->group(function () {
+    Route::resource('clientes', ClienteController::class)->except(['show', 'destroy']);
+    Route::post('clientes/{cliente}/vincular', [ClienteController::class, 'vincularUsuario'])->name('clientes.vincular');
+    Route::post('clientes/{cliente}/usuarios/{user}/update-permissao', [ClienteController::class, 'updatePermissao'])->name('clientes.usuarios.update');
+    Route::delete('clientes/{cliente}/usuarios/{user}/desvincular', [ClienteController::class, 'desvincularUsuario'])->name('clientes.usuarios.desvincular');
+});
 
-// Remover acesso de um usuário
-Route::delete('clientes/{cliente}/usuarios/{user}/desvincular', [ClienteController::class, 'desvincularUsuario'])->name('clientes.usuarios.desvincular');
 Route::get('register', [AuthController::class, 'showRegisterForm'])->name('register.create');
 Route::post('register', [AuthController::class, 'register'])->name('register.store');
 Route::middleware(['auth'])->group(function () {

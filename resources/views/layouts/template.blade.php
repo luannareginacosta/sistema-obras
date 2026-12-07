@@ -29,11 +29,7 @@
     $municipio = \App\Models\Municipio::first();
 @endphp
 
-@if($municipio && $municipio->foto && \Illuminate\Support\Facades\Storage::disk('public')->exists($municipio->foto))
-    <link rel="icon" type="image/png" href="{{ asset('storage/'.$municipio->foto) }}">
-@else
-    <link rel="icon" type="image/png" href="{{ asset('assets/images/favicon.png') }}">
-@endif
+@include('partials.favicon')
 
     <!-- CSS extra por página -->
     @stack('styles')
