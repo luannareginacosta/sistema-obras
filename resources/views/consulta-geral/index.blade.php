@@ -102,6 +102,7 @@
                         <tr>
                             <th scope="col" class="fw-medium ps-20 text-secondary fs-12 text-uppercase">Nome</th>
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">Detalhe</th>
+                            <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase text-nowrap">{{ \App\Services\ConsultaGeral::ROTULO_DATA[$tipo] }}</th>
                             <th scope="col" class="fw-medium text-secondary fs-12 text-uppercase">Situação</th>
                             <th scope="col" class="fw-medium text-end text-secondary fs-12 text-uppercase">Valor</th>
                             <th scope="col" class="fw-medium text-end pe-20 text-secondary fs-12 text-uppercase">Vínculos</th>
@@ -113,6 +114,7 @@
                             <tr class="cg-linha" onclick="window.location='{{ $url }}'">
                                 <td class="ps-20"><a href="{{ $url }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ \Illuminate\Support\Str::limit($l['titulo'], 70) }}</a></td>
                                 <td class="fs-13 text-secondary">{{ \Illuminate\Support\Str::limit($l['sub'], 55) ?: '—' }}</td>
+                                <td class="fs-13 text-nowrap text-dark">{{ $l['data'] ? \Illuminate\Support\Carbon::parse($l['data'])->format('d/m/Y') : '—' }}</td>
                                 <td class="fs-13 text-nowrap"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($l['situacao']) }}"></span>{{ $l['situacao'] }}</td>
                                 <td class="text-end fs-14 fw-medium text-dark text-nowrap">{{ \App\Services\ConsultaGeral::dinheiro($l['valor']) }}</td>
                                 <td class="text-end pe-20">
@@ -121,7 +123,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-secondary py-5">
+                                <td colspan="6" class="text-center text-secondary py-5">
                                     <i class="ri-inbox-line fs-24 d-block mb-1"></i>
                                     {{ ($busca !== '' || array_filter($filtros)) ? 'Nada encontrado com esses filtros.' : 'Ainda não há ' . mb_strtolower($tipos[$tipo]['nome']) . ' cadastrados.' }}
                                 </td>

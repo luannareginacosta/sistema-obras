@@ -37,6 +37,12 @@ class ConsultaGeral
         'licitacao' => 'data_abertura', 'contrato' => 'data_inicio', 'medicao' => 'data_inicio',
     ];
 
+    /** Nome da coluna de data na lista de cada tipo. */
+    public const ROTULO_DATA = [
+        'obra' => 'Início', 'projeto' => 'Início', 'convenio' => 'Vigência desde',
+        'licitacao' => 'Abertura', 'contrato' => 'Início', 'medicao' => 'Data',
+    ];
+
     public const ETAPAS = ['Projeto', 'Dinheiro garantido', 'Licitação', 'Empresa contratada', 'Em obra', 'Concluída'];
 
     /* ===================== LISTA ===================== */
@@ -962,7 +968,7 @@ class ConsultaGeral
             'sub' => $m->obra?->objeto ?: ($m->contrato ? 'Contrato ' . $m->contrato->numero : ''),
             'situacao' => $situacao,
             'valor' => $valor,
-            'data' => $m->data_inicio ? \Illuminate\Support\Carbon::parse($m->data_inicio)->format('Y-m-d') : null,
+            'data' => $this->dataRealMedicao($m)?->format('Y-m-d'),
             'cadastro' => $this->rota('medicoes.show', $m->id),
         ];
     }
