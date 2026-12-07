@@ -374,12 +374,62 @@ class ConsultaGeral
         return new Lista(collect($itens)->filter()->unique(fn ($m) => $m->getKey())->values()->all());
     }
 
-    /** Filtro de periodo: de (data inicio) e ate (data fim), na coluna de data do tipo. */
+    /**
+     * Filtro de periodo (data inicio / data fim): entra o item que TEVE MOVIMENTO no periodo,
+     * nao so o que comecou nele. Ex.: obra de janeiro com medicao, pagamento ou aditivo
+     * cadastrado em novembro entra no filtro de novembro.
+     */
     private function periodo($q, string $tipo, array $f): void
     {
-        $col = $q->getModel()->getTable() . '.' . self::DATA[$tipo];
-        if (! empty($f['de']) && strtotime($f['de'])) $q->whereDate($col, '>=', $f['de']);
-        if (! empty($f['ate']) && strtotime($f['ate'])) $q->whereDate($col, '<=', $f['ate']);
+        $de = (! empty($f['de']) && strtotime($f['de'])) ? $f['de'] : null;
+        $ate = (! empty($f['ate']) && strtotime($f['ate'])) ? $f['ate'] : null;
+        if (! $de && ! $ate) return;
+
+        $pagamentos = ['medicao_pagamentos', ['data_pagamento', 'created_at'], []];
+        $medicoes = ['medicoes', ['data_inicio', 'data_fim', 'created_at'], ['pagamentos' => $pagamentos]];
+        $aditivos = ['contrato_aditivos', ['data_assinatura', 'created_at'], []];
+        $contratos = ['contratos', ['data_inicio', 'created_at'], ['aditivos' => $aditivos, 'medicoes' => $medicoes]];
+        $obras = ['obras', ['data_inicio', 'created_at'], ['medicoes' => $medicoes, 'contratos' => $contratos]];
+
+        $arvore = match ($tipo) {
+            'obra', 'projeto' => $obras,
+            'convenio' => ['convenios', ['vigencia_inicio', 'created_at'], [
+                'aditivos' => ['convenio_aditivos', ['data_assinatura', 'created_at'], []],
+                'obras' => $obras,
+            ]],
+            'licitacao' => ['licitacoes', ['data_abertura', 'data_homologacao', 'created_at'], ['contratos' => $contratos]],
+            'contrato' => $contratos,
+            default => $medicoes,
+        };
+
+        $q->where(fn ($w) => $this->movimento($w, $arvore, $de, $ate));
+    }
+
+    /** Monta: (alguma data da tabela no periodo) OU (algum filho com movimento no periodo). */
+    private function movimento($w, array $no, ?string $de, ?string $ate): void
+    {
+        [$tabela, $colunas, $filhos] = $no;
+        foreach ($this->colunasQueExistem($tabela, $colunas) as $c) {
+            $w->orWhere(function ($x) use ($tabela, $c, $de, $ate) {
+                if ($de) $x->whereDate("$tabela.$c", '>=', $de);
+                if ($ate) $x->whereDate("$tabela.$c", '<=', $ate);
+            });
+        }
+        foreach ($filhos as $relacao => $filho) {
+            $w->orWhereHas($relacao, fn ($x) => $x->where(fn ($y) => $this->movimento($y, $filho, $de, $ate)));
+        }
+    }
+
+    private array $colunasCache = [];
+
+    private function colunasQueExistem(string $tabela, array $colunas): array
+    {
+        try {
+            $existentes = $this->colunasCache[$tabela] ??= \Illuminate\Support\Facades\Schema::getColumnListing($tabela);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        return array_values(array_intersect($colunas, $existentes));
     }
 
     private function pergunta(string $pergunta, Collection $itens, string $vazio): array
@@ -396,6 +446,154 @@ class ConsultaGeral
     }
 
     /* ===================== RELATORIO GERAL ===================== */
+
+    /**
+     * Relatorio de um tipo que nao e obra (convenios, licitacoes, contratos, medicoes):
+     * os itens da lista (com os mesmos filtros) em tabela, com totais e resumo.
+     * Devolve: titulo, subtitulo, colunas [rotulo => num?], linhas, totais, resumo, movimentos (so medicoes).
+     */
+    public function relatorioDoTipo(string $tipo, string $busca, array $f): array
+    {
+        $R = fn ($v) => self::dinheiro($v === null ? null : (float) $v);
+        $d = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d/m/Y') : '—';
+        $q = $this->consulta($tipo, $busca, $f);
+
+        switch ($tipo) {
+            case 'convenio':
+                $itens = $q->with(['concedente', 'obras.medicoes.pagamentos'])->get();
+                $linhas = $itens->map(function ($c) use ($R, $d) {
+                    $pago = (float) $c->obras->flatMap->medicoes->sum(fn ($m) => $m->pagamentos->sum('valor_pago'));
+                    return ['_pago' => $pago, 'cols' => [
+                        $this->linhaConvenio($c)['titulo'],
+                        $c->concedente?->descricao ?: '—',
+                        $this->linhaConvenio($c)['situacao'],
+                        $d($c->vigencia_inicio) . ' a ' . $d($c->vigencia_fim),
+                        $c->obras->pluck('objeto')->map(fn ($o) => \Illuminate\Support\Str::limit($o, 60))->implode('; ') ?: 'Nenhuma obra ligada',
+                        $R($c->valor_global), $R($c->valor_repasse), $R($c->contrapartida), $R($pago),
+                    ]];
+                });
+                return [
+                    'titulo' => 'Relatório de convênios',
+                    'subtitulo' => 'Cada convênio com quem paga, a vigência, as obras ligadas e o que já foi pago nelas',
+                    'colunas' => ['Convênio' => 0, 'Quem paga' => 0, 'Situação' => 0, 'Vigência' => 0, 'Obras ligadas' => 0, 'Valor global' => 1, 'Repasse' => 1, 'Contrapartida' => 1, 'Já pago nas obras' => 1],
+                    'linhas' => $linhas->pluck('cols')->all(),
+                    'totais' => [5 => $R($itens->sum('valor_global')), 6 => $R($itens->sum('valor_repasse')), 7 => $R($itens->sum('contrapartida')), 8 => $R($linhas->sum('_pago'))],
+                    'resumo' => [
+                        ['rotulo' => 'Convênios', 'valor' => (string) $itens->count()],
+                        ['rotulo' => 'Valor global', 'valor' => $R($itens->sum('valor_global'))],
+                        ['rotulo' => 'Repasse', 'valor' => $R($itens->sum('valor_repasse'))],
+                        ['rotulo' => 'Contrapartida', 'valor' => $R($itens->sum('contrapartida'))],
+                        ['rotulo' => 'Já pago nas obras', 'valor' => $R($linhas->sum('_pago'))],
+                    ],
+                    'porSituacao' => $itens->map(fn ($c) => $this->linhaConvenio($c)['situacao'])->countBy()->sortDesc(),
+                    'movimentos' => null,
+                ];
+
+            case 'licitacao':
+                $itens = $q->with(['obras', 'contratos.empresaParticipante.agente'])->get();
+                $est = (float) $itens->sum('valor_estimado');
+                $hom = (float) $itens->sum('valor_homologado');
+                return [
+                    'titulo' => 'Relatório de licitações',
+                    'subtitulo' => 'Cada licitação com o objeto, a situação, as obras e a empresa contratada',
+                    'colunas' => ['Licitação' => 0, 'Objeto' => 0, 'Situação' => 0, 'Abertura' => 0, 'Obras' => 0, 'Empresa' => 0, 'Estimado' => 1, 'Homologado' => 1],
+                    'linhas' => $itens->map(fn ($l) => [
+                        $this->linhaLicitacao($l)['titulo'],
+                        \Illuminate\Support\Str::limit((string) $l->objeto, 90) ?: '—',
+                        $this->linhaLicitacao($l)['situacao'],
+                        $d($l->data_abertura),
+                        $l->obras->pluck('objeto')->map(fn ($o) => \Illuminate\Support\Str::limit($o, 50))->implode('; ') ?: '—',
+                        $l->contratos->map(fn ($c) => $this->nomeEmpresa($c))->filter()->unique()->implode(', ') ?: 'Ainda não contratada',
+                        $R($l->valor_estimado), $R($l->valor_homologado),
+                    ])->all(),
+                    'totais' => [6 => $R($est), 7 => $R($hom)],
+                    'resumo' => [
+                        ['rotulo' => 'Licitações', 'valor' => (string) $itens->count()],
+                        ['rotulo' => 'Valor estimado', 'valor' => $R($est)],
+                        ['rotulo' => 'Valor homologado', 'valor' => $R($hom)],
+                        ['rotulo' => 'Economia', 'valor' => $R($hom > 0 ? max(0, $est - $hom) : 0)],
+                        ['rotulo' => 'Com empresa contratada', 'valor' => (string) $itens->filter(fn ($l) => $l->contratos->isNotEmpty())->count()],
+                    ],
+                    'porSituacao' => $itens->map(fn ($l) => $this->linhaLicitacao($l)['situacao'])->countBy()->sortDesc(),
+                    'movimentos' => null,
+                ];
+
+            case 'contrato':
+                $itens = $q->with(['obra', 'empresaParticipante.agente', 'medicoes.pagamentos'])->get();
+                $linhas = $itens->map(function ($c) use ($R, $d) {
+                    $valor = $this->valorContrato($c);
+                    $medido = (float) $c->medicoes->sum('valor_medicao');
+                    $pago = (float) $c->medicoes->sum(fn ($m) => $m->pagamentos->sum('valor_pago'));
+                    return ['_v' => $valor, '_m' => $medido, '_p' => $pago, 'cols' => [
+                        $this->nomeEmpresa($c) ?: '—',
+                        $c->numero ?: '#' . $c->id,
+                        \Illuminate\Support\Str::limit((string) $c->obra?->objeto, 70) ?: '—',
+                        $this->linhaContrato($c)['situacao'],
+                        $d($c->data_inicio) . ' a ' . $d($c->data_fim),
+                        $R($valor), $R($medido), $R($pago), $R(max(0, $valor - $pago)),
+                    ]];
+                });
+                return [
+                    'titulo' => 'Relatório de contratos',
+                    'subtitulo' => 'Cada contrato com a empresa, a obra, a vigência e quanto já foi medido e pago',
+                    'colunas' => ['Empresa' => 0, 'Contrato' => 0, 'Obra' => 0, 'Situação' => 0, 'Vigência' => 0, 'Valor' => 1, 'Medido' => 1, 'Pago' => 1, 'Falta pagar' => 1],
+                    'linhas' => $linhas->pluck('cols')->all(),
+                    'totais' => [5 => $R($linhas->sum('_v')), 6 => $R($linhas->sum('_m')), 7 => $R($linhas->sum('_p')), 8 => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
+                    'resumo' => [
+                        ['rotulo' => 'Contratos', 'valor' => (string) $itens->count()],
+                        ['rotulo' => 'Valor contratado', 'valor' => $R($linhas->sum('_v'))],
+                        ['rotulo' => 'Medido', 'valor' => $R($linhas->sum('_m'))],
+                        ['rotulo' => 'Pago', 'valor' => $R($linhas->sum('_p'))],
+                        ['rotulo' => 'Falta pagar', 'valor' => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
+                    ],
+                    'porSituacao' => $itens->map(fn ($c) => $this->linhaContrato($c)['situacao'])->countBy()->sortDesc(),
+                    'movimentos' => null,
+                ];
+
+            case 'medicao':
+            default:
+                $itens = $q->with(['obra', 'contrato.empresaParticipante.agente', 'pagamentos'])->get();
+                $linhas = $itens->map(function ($m) use ($R, $d) {
+                    $valor = (float) $m->valor_medicao;
+                    $pago = (float) $m->pagamentos->sum('valor_pago');
+                    return ['_v' => $valor, '_p' => $pago, 'cols' => [
+                        $this->linhaMedicao($m)['titulo'],
+                        \Illuminate\Support\Str::limit((string) ($m->obra?->objeto ?: $m->contrato?->obra?->objeto), 70) ?: '—',
+                        $m->contrato ? ($this->nomeEmpresa($m->contrato) ?: 'Contrato ' . $m->contrato->numero) : '—',
+                        $d($m->data_inicio) . ' a ' . $d($m->data_fim),
+                        $this->linhaMedicao($m)['situacao'],
+                        $R($valor), $R($pago), $R(max(0, $valor - $pago)),
+                    ]];
+                });
+                $movimentos = $itens->flatMap(fn ($m) => $m->pagamentos->map(fn ($p) => [
+                    'data' => $p->data_pagamento, 'medicao' => $this->linhaMedicao($m)['titulo'],
+                    'obra' => \Illuminate\Support\Str::limit((string) $m->obra?->objeto, 60) ?: '—',
+                    'tipo' => $p->tipo_pagamento ?: '—', 'status' => $p->status_pagamento ?: '—', 'valor' => (float) $p->valor_pago,
+                ]))->sortByDesc(fn ($x) => $x['data'] ? $x['data']->format('Y-m-d') : '')->values()
+                    ->map(fn ($x) => [$d($x['data']), $x['medicao'], $x['obra'], $x['tipo'], $x['status'], $R($x['valor'])]);
+                $pendentes = $linhas->filter(fn ($l) => $l['_v'] - $l['_p'] > 0.009);
+                return [
+                    'titulo' => 'Relatório de medições e pagamentos',
+                    'subtitulo' => 'Cada medição com a obra, a empresa, o valor, o que já foi pago e o que está pendente',
+                    'colunas' => ['Medição' => 0, 'Obra' => 0, 'Empresa' => 0, 'Período' => 0, 'Situação' => 0, 'Valor' => 1, 'Pago' => 1, 'Pendente' => 1],
+                    'linhas' => $linhas->pluck('cols')->all(),
+                    'totais' => [5 => $R($linhas->sum('_v')), 6 => $R($linhas->sum('_p')), 7 => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
+                    'resumo' => [
+                        ['rotulo' => 'Medições', 'valor' => (string) $itens->count()],
+                        ['rotulo' => 'Valor medido', 'valor' => $R($linhas->sum('_v'))],
+                        ['rotulo' => 'Pago', 'valor' => $R($linhas->sum('_p'))],
+                        ['rotulo' => 'Pendente', 'valor' => $R(max(0, $linhas->sum('_v') - $linhas->sum('_p')))],
+                        ['rotulo' => 'Medições pendentes', 'valor' => (string) $pendentes->count()],
+                    ],
+                    'porSituacao' => $itens->map(fn ($m) => $this->linhaMedicao($m)['situacao'])->countBy()->sortDesc(),
+                    'movimentos' => [
+                        'colunas' => ['Data' => 0, 'Medição' => 0, 'Obra' => 0, 'Tipo' => 0, 'Status' => 0, 'Valor pago' => 1],
+                        'linhas' => $movimentos->all(),
+                        'total' => $R($linhas->sum('_p')),
+                    ],
+                ];
+        }
+    }
 
     /** Obras do relatorio: as obras (e projetos) com esses ids, com tudo o que precisa para imprimir. */
     public function obrasDoRelatorio(array $ids): Collection

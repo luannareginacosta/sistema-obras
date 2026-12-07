@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Relatório geral das obras - SG-Obras</title>
+<title>{{ $titulo }} - SG-Obras</title>
 @include('partials.favicon')
 <style>
     * { box-sizing: border-box; }
@@ -89,14 +89,14 @@
             @if($logo)<img src="{{ $logo }}" alt="Logo do município">@endif
         </div>
         <div>
-            <h1>Relatório geral das obras</h1>
-            <div class="sub1">Cada obra com o convênio, a licitação, a empresa contratada e as medições</div>
+            <h1>{{ $titulo }}</h1>
+            <div class="sub1">{{ $subtitulo }}</div>
             <div class="sub2">Base operacional: {{ $parametros['Município'] }}</div>
         </div>
         <div class="ident">
             <div><span>Código</span><strong>{{ $codigo }}</strong></div>
             <div><span>Emissão</span><strong>{{ now()->format('d/m/Y H:i') }}</strong></div>
-            <div><span>Obras</span><strong>{{ $obras->count() }}</strong></div>
+            <div><span>{{ $qtdRotulo }}</span><strong>{{ $qtd }}</strong></div>
         </div>
     </header>
 
@@ -110,7 +110,7 @@
     </section>
 
     <section class="resumo">
-        <div class="resumo-titulo">Resumo <small>Todas as obras deste relatório</small></div>
+        <div class="resumo-titulo">Resumo <small>Tudo o que entrou neste relatório</small></div>
         <div class="grade" style="grid-template-columns: repeat(5, minmax(0, 1fr))">
             @foreach($resumo as $r)
                 <div><small>{{ $r['rotulo'] }}</small><strong>{{ $r['valor'] }}</strong></div>
@@ -125,7 +125,15 @@
         @endif
     </section>
 
-    @if($obras->isEmpty())
+    @if($tabela)
+        <h2>{{ $qtdRotulo }}</h2>
+        @include('consulta-geral._tabela', ['colunas' => $tabela['colunas'], 'linhas' => $tabela['linhas'], 'totais' => $tabela['totais']])
+
+        @if($tabela['movimentos'])
+            <h2>Movimentações (pagamentos)</h2>
+            @include('consulta-geral._tabela', ['colunas' => $tabela['movimentos']['colunas'], 'linhas' => $tabela['movimentos']['linhas'], 'totais' => [5 => $tabela['movimentos']['total']]])
+        @endif
+    @elseif($obras->isEmpty())
         <div class="vazio">Nenhuma obra encontrada com esses filtros.</div>
     @else
         <h2>Visão geral</h2>
@@ -191,6 +199,18 @@
             </div>
         @endforeach
     @endif
+
+    @foreach($extras as $extra)
+        <h2>{{ $extra['titulo'] }}</h2>
+        <div class="porsit" style="border:1px solid #dbe3ee; margin-bottom:8px">
+            @foreach($extra['resumo'] as $r)<span>{{ $r['rotulo'] }}: <strong>{{ $r['valor'] }}</strong></span>@endforeach
+        </div>
+        @include('consulta-geral._tabela', ['colunas' => $extra['colunas'], 'linhas' => $extra['linhas'], 'totais' => $extra['totais']])
+        @if($extra['movimentos'] && count($extra['movimentos']['linhas']))
+            <h2>Movimentações (pagamentos)</h2>
+            @include('consulta-geral._tabela', ['colunas' => $extra['movimentos']['colunas'], 'linhas' => $extra['movimentos']['linhas'], 'totais' => [5 => $extra['movimentos']['total']]])
+        @endif
+    @endforeach
 
     <footer class="rod">
         <img src="{{ asset('assets/images/logo-sgo.png') }}" alt="SG-Obras">

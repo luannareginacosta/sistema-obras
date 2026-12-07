@@ -58,7 +58,10 @@ class ConsultaGeralController extends Controller
         $tipos = ConsultaGeral::TIPOS;
         $vTipo = array_key_exists($request->input('vinculo_tipo'), $tipos) ? $request->input('vinculo_tipo') : null;
         $vId = $request->integer('vinculo_id') ?: null;
-        $tipo = array_key_exists($request->input('tipo'), $tipos) ? $request->input('tipo') : 'obra';
+        // tipo = a aba da Consulta geral; 'geral' = tudo (obras, projetos e todas as outras listas)
+        $tipo = $request->input('tipo') === 'geral' ? 'geral' : (array_key_exists($request->input('tipo'), $tipos) ? $request->input('tipo') : 'obra');
+        $geral = $tipo === 'geral';
+        if ($geral) $tipo = 'obra';
         $busca = trim((string) $request->input('q', ''));
         $opcoes = $this->consulta->filtros($tipo);
         $filtros = [];
@@ -66,12 +69,30 @@ class ConsultaGeralController extends Controller
             $filtros[$campo] = (string) $request->input($campo, '');
         }
 
+        if ($geral) {
+            $busca = '';
+            $filtros = array_map(fn () => '', $filtros);
+        }
         $item = ($vTipo && $vId) ? $this->consulta->ficha($vTipo, $vId) : null;
-        $ids = $item ? $this->consulta->idsObrasDoItem($vTipo, $vId) : $this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros);
-        $obras = $this->consulta->obrasDoRelatorio($ids);
 
-        $porSituacao = $obras->groupBy('situacao')->map->count()->sortDesc();
-        $resumo = [
+        // Aba de convenios, licitacoes, contratos ou medicoes: o relatorio e daquela lista (nao das obras)
+        $tabela = (! $item && ! $geral && ! in_array($tipo, ['obra', 'projeto'])) ? $this->consulta->relatorioDoTipo($tipo, $busca, $filtros) : null;
+
+        if ($tabela) {
+            $obras = collect();
+        } elseif ($item) {
+            $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDoItem($vTipo, $vId));
+        } elseif ($geral) {
+            $obras = $this->consulta->obrasDoRelatorio(\App\Models\Obra::pluck('id')->all());
+        } else {
+            $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros));
+        }
+
+        // Relatorio geral: depois das obras, as outras listas inteiras
+        $extras = $geral ? collect(['convenio', 'licitacao', 'contrato', 'medicao'])->map(fn ($t) => $this->consulta->relatorioDoTipo($t, '', []))->all() : [];
+
+        $porSituacao = $tabela ? $tabela['porSituacao'] : $obras->groupBy('situacao')->map->count()->sortDesc();
+        $resumo = $tabela ? $tabela['resumo'] : [
             ['rotulo' => 'Obras e projetos', 'valor' => (string) $obras->count()],
             ['rotulo' => 'Valor total', 'valor' => ConsultaGeral::dinheiro((float) $obras->sum('valor'))],
             ['rotulo' => 'Contratado', 'valor' => ConsultaGeral::dinheiro((float) $obras->sum('contratado'))],
@@ -87,17 +108,22 @@ class ConsultaGeralController extends Controller
         $data = fn ($d) => $d ? date('d/m/Y', strtotime($d)) : '…';
         $periodo = ($filtros['de'] !== '' || $filtros['ate'] !== '') ? $data($filtros['de']) . ' a ' . $data($filtros['ate']) : 'Todo o período';
 
-        $parametros = $item ? [
+        $parametros = $geral ? [
+            'O que entra' => 'Tudo: obras, projetos, convênios, licitações, contratos e medições',
+            'Busca' => 'Nenhuma',
+            'Filtros' => 'Nenhum',
+            'Período' => 'Todo o período',
+        ] : ($item ? [
             'O que entra' => 'Obras ligadas a: ' . $item['item']['titulo'],
             'Tipo' => $item['tipoNome'],
             'Filtros' => 'Nenhum',
             'Período' => 'Todo o período',
         ] : [
-            'O que entra' => $tipo === 'obra' || $tipo === 'projeto' ? $tipos[$tipo]['nome'] : 'Obras ligadas aos ' . mb_strtolower($tipos[$tipo]['nome']),
+            'O que entra' => $tipos[$tipo]['nome'],
             'Busca' => $busca !== '' ? $busca : 'Nenhuma',
             'Filtros' => $usados ? implode(' · ', $usados) : 'Nenhum',
-            'Período (' . ['obra' => 'início da obra', 'projeto' => 'início', 'convenio' => 'vigência', 'licitacao' => 'abertura', 'contrato' => 'início do contrato', 'medicao' => 'início da medição'][$tipo] . ')' => $periodo,
-        ];
+            'Período (com movimento)' => $periodo,
+        ]);
         $parametros['Município'] = session('cliente_nome') ?: (Municipio::first()?->nome ?? '—');
 
         // Para o "Voltar": a mesma lista, com os mesmos filtros
@@ -111,6 +137,12 @@ class ConsultaGeralController extends Controller
             'porSituacao' => $porSituacao,
             'parametros' => $parametros,
             'item' => $item,
+            'tabela' => $tabela,
+            'extras' => $extras,
+            'titulo' => $tabela['titulo'] ?? ($geral ? 'Relatório geral' : ($tipo === 'projeto' ? 'Relatório dos projetos' : 'Relatório das obras')),
+            'subtitulo' => $tabela['subtitulo'] ?? ($geral ? 'Tudo do sistema: cada obra com seus vínculos e, depois, as listas de convênios, licitações, contratos e medições' : 'Cada obra com o convênio, a licitação, a empresa contratada e as medições'),
+            'qtdRotulo' => $tabela ? $tipos[$tipo]['nome'] : 'Obras',
+            'qtd' => $tabela ? count($tabela['linhas']) : $obras->count(),
             'voltar' => $voltar,
             'logo' => $this->logoMunicipio(),
             'codigo' => 'SGO-' . strtoupper(substr(hash('crc32b', 'consulta-geral|' . now()->format('YmdHi')), 0, 7)),
