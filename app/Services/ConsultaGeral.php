@@ -595,6 +595,82 @@ class ConsultaGeral
         }
     }
 
+    /**
+     * Linha do tempo do relatorio: o que aconteceu com essas obras, em ordem de data.
+     * $tipos limita os acontecimentos (ex.: aba de medicoes so mostra medicoes e pagamentos).
+     * Com periodo, so o que caiu dentro dele; sem periodo, os ultimos $limite.
+     * Devolve ['eventos' => [...], 'cortados' => int].
+     */
+    public function linhaDoTempo(array $obraIds, ?array $tipos = null, ?string $de = null, ?string $ate = null, int $limite = 60): array
+    {
+        $quer = fn ($t) => $tipos === null || in_array($t, $tipos, true);
+        $ev = collect();
+        $add = function ($data, string $tipo, string $texto, ?float $valor = null, string $obra = '') use (&$ev, $de, $ate) {
+            if (! $data) return;
+            $d = \Illuminate\Support\Carbon::parse($data);
+            if ($de && $d->lt(\Illuminate\Support\Carbon::parse($de)->startOfDay())) return;
+            if ($ate && $d->gt(\Illuminate\Support\Carbon::parse($ate)->endOfDay())) return;
+            $ev->push(['data' => $d, 'tipo' => $tipo, 'texto' => $texto, 'valor' => $valor, 'obra' => $obra]);
+        };
+        if (! $obraIds) return ['eventos' => [], 'cortados' => 0];
+
+        $obras = Obra::with(['convenio', 'licitacao'])->whereIn('id', $obraIds)->get();
+        $nome = fn ($o) => \Illuminate\Support\Str::limit((string) ($o?->objeto), 70);
+
+        foreach ($obras as $o) {
+            if ($quer('obra')) $add($o->data_inicio, 'obra', ($o->VProjeto === 'S' ? 'Projeto' : 'Obra') . ' começou', null, $nome($o));
+            if ($quer('obra') && str_contains(mb_strtolower((string) $o->situacao), 'conclu')) $add($o->data_fim, 'obra', 'Obra concluída', null, $nome($o));
+        }
+        if ($quer('convenio')) {
+            foreach ($obras->pluck('convenio')->filter()->unique('id') as $c) {
+                $add($c->vigencia_inicio, 'convenio', $this->linhaConvenio($c)['titulo'] . ' começou a valer', (float) $c->valor_global);
+                foreach ($c->aditivos()->get() as $ad) {
+                    $add($ad->data_assinatura, 'convenio', 'Aditivo do ' . $this->linhaConvenio($c)['titulo'], null);
+                }
+            }
+        }
+        if ($quer('licitacao')) {
+            foreach ($obras->pluck('licitacao')->filter()->unique('id') as $l) {
+                $t = $this->linhaLicitacao($l)['titulo'];
+                $add($l->data_abertura, 'licitacao', 'Abertura da ' . $t, (float) $l->valor_estimado);
+                $add($l->data_homologacao, 'licitacao', 'Homologação da ' . $t, (float) $l->valor_homologado);
+            }
+        }
+
+        $lics = $obras->pluck('licitacao_id')->filter()->unique();
+        $contratos = Contrato::with(['obra', 'empresaParticipante.agente', 'aditivos', 'medicoes.pagamentos', 'medicoes.obra'])
+            ->where(function ($w) use ($obraIds, $lics) {
+                $w->whereIn('obra_id', $obraIds);
+                if ($lics->isNotEmpty()) $w->orWhere(fn ($x) => $x->whereNull('obra_id')->whereIn('licitacao_id', $lics));
+            })->get();
+        $medicoes = Medicao::with(['obra', 'pagamentos'])->whereIn('obra_id', $obraIds)->get()
+            ->merge($contratos->flatMap->medicoes)->unique('id');
+
+        foreach ($contratos as $c) {
+            $empresa = $this->nomeEmpresa($c) ?: 'empresa';
+            if ($quer('contrato')) $add($c->data_inicio, 'contrato', 'Contrato ' . ($c->numero ?: '#' . $c->id) . ' assinado com ' . $empresa, $this->valorContrato($c), $nome($c->obra));
+            if ($quer('aditivo')) {
+                foreach ($c->aditivos as $ad) {
+                    $add($ad->data_assinatura ?: $ad->created_at, 'aditivo', 'Aditivo ' . ($ad->numero ?: '') . ' do contrato ' . ($c->numero ?: '#' . $c->id) . ($ad->tipo ? ' (' . $ad->tipo . ')' : ''),
+                        (float) $ad->acrescimo_global > 0 ? (float) $ad->acrescimo_global : null, $nome($c->obra));
+                }
+            }
+        }
+        foreach ($medicoes as $m) {
+            $t = $this->linhaMedicao($m)['titulo'];
+            if ($quer('medicao')) $add($m->data_fim ?: ($m->data_inicio ?: $m->created_at), 'medicao', $t . ' lançada', (float) $m->valor_medicao, $nome($m->obra));
+            if ($quer('pagamento')) {
+                foreach ($m->pagamentos as $p) {
+                    $add($p->data_pagamento ?: $p->created_at, 'pagamento', 'Pagamento da ' . $t, (float) $p->valor_pago, $nome($m->obra));
+                }
+            }
+        }
+
+        $ordenado = $ev->sortByDesc(fn ($e) => $e['data']->format('Y-m-d'))->values();
+        $cortados = max(0, $ordenado->count() - $limite);
+        return ['eventos' => $ordenado->take($limite)->all(), 'cortados' => $cortados];
+    }
+
     /** Obras do relatorio: as obras (e projetos) com esses ids, com tudo o que precisa para imprimir. */
     public function obrasDoRelatorio(array $ids): Collection
     {

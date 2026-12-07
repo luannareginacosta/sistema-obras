@@ -88,6 +88,16 @@ class ConsultaGeralController extends Controller
             $obras = $this->consulta->obrasDoRelatorio($this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros));
         }
 
+        // Linha do tempo: o que aconteceu, por data (respeita o periodo escolhido)
+        $idsTempo = $tabela ? $this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros) : $obras->map(fn ($o) => $o->obra->id)->all();
+        $tiposTempo = $tabela ? [
+            'convenio' => ['convenio', 'obra', 'medicao', 'pagamento'],
+            'licitacao' => ['licitacao', 'contrato', 'aditivo'],
+            'contrato' => ['contrato', 'aditivo', 'medicao', 'pagamento'],
+            'medicao' => ['medicao', 'pagamento'],
+        ][$tipo] : null;
+        $tempo = $this->consulta->linhaDoTempo($idsTempo, $tiposTempo, $filtros['de'] ?: null, $filtros['ate'] ?: null);
+
         // Relatorio geral: depois das obras, as outras listas inteiras
         $extras = $geral ? collect(['convenio', 'licitacao', 'contrato', 'medicao'])->map(fn ($t) => $this->consulta->relatorioDoTipo($t, '', []))->all() : [];
 
@@ -138,6 +148,7 @@ class ConsultaGeralController extends Controller
             'parametros' => $parametros,
             'item' => $item,
             'tabela' => $tabela,
+            'tempo' => $tempo,
             'extras' => $extras,
             'titulo' => $tabela['titulo'] ?? ($geral ? 'Relatório geral' : ($tipo === 'projeto' ? 'Relatório dos projetos' : 'Relatório das obras')),
             'subtitulo' => $tabela['subtitulo'] ?? ($geral ? 'Tudo do sistema: cada obra com seus vínculos e, depois, as listas de convênios, licitações, contratos e medições' : 'Cada obra com o convênio, a licitação, a empresa contratada e as medições'),

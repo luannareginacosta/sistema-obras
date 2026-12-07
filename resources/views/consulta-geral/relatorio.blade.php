@@ -55,6 +55,13 @@
     .obra-grade small { display: block; color: #64748b; font-size: 8.5px; font-weight: 800; text-transform: uppercase; }
     .falta { color: #8a5a00; }
     .vazio { padding: 30px; text-align: center; color: #64748b; font-size: 12px; }
+    .tempo { border-left: 2px solid #dbe3ee; margin-left: 84px; padding-left: 0; }
+    .tempo-mes { margin: 10px 0 6px -84px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #164ea6; }
+    .tempo-ev { position: relative; display: flex; gap: 12px; padding: 4px 0 6px 14px; font-size: 10.5px; page-break-inside: avoid; }
+    .tempo-data { position: absolute; left: -84px; width: 72px; text-align: right; color: #64748b; font-variant-numeric: tabular-nums; }
+    .tempo-ponto { position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 99px; border: 2px solid #fff; }
+    .tempo-tag { font-size: 8.5px; font-weight: 800; text-transform: uppercase; margin-right: 6px; }
+    .tempo-obra { color: #64748b; font-size: 9.5px; margin-top: 1px; }
     footer.rod { border-top: 1px solid #b8c7dd; margin-top: 18px; padding-top: 12px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
     footer.rod img { height: 38px; }
     footer.rod .cmg { font-size: 10px; line-height: 1.45; }
@@ -124,6 +131,36 @@
             </div>
         @endif
     </section>
+
+    @if(count($tempo['eventos']))
+        <h2>Linha do tempo</h2>
+        @php
+            $corTempo = ['obra' => '#164ea6', 'convenio' => '#16a34a', 'licitacao' => '#d97706', 'contrato' => '#be185d', 'aditivo' => '#7c3aed', 'medicao' => '#0891b2', 'pagamento' => '#15803d'];
+            $nomeTempo = ['obra' => 'Obra', 'convenio' => 'Convênio', 'licitacao' => 'Licitação', 'contrato' => 'Contrato', 'aditivo' => 'Aditivo', 'medicao' => 'Medição', 'pagamento' => 'Pagamento'];
+            $mesAtual = null;
+        @endphp
+        <div class="tempo">
+            @foreach($tempo['eventos'] as $e)
+                @php $mes = ucfirst($e['data']->locale('pt_BR')->translatedFormat('F \\d\\e Y')); @endphp
+                @if($mes !== $mesAtual)
+                    <div class="tempo-mes">{{ $mes }}</div>
+                    @php $mesAtual = $mes; @endphp
+                @endif
+                <div class="tempo-ev">
+                    <span class="tempo-data">{{ $e['data']->format('d/m/Y') }}</span>
+                    <span class="tempo-ponto" style="background: {{ $corTempo[$e['tipo']] ?? '#64748b' }}"></span>
+                    <div class="tempo-texto">
+                        <span class="tempo-tag" style="color: {{ $corTempo[$e['tipo']] ?? '#64748b' }}">{{ $nomeTempo[$e['tipo']] ?? '' }}</span>
+                        <strong>{{ $e['texto'] }}</strong>@if($e['valor']) · {{ \App\Services\ConsultaGeral::dinheiro($e['valor']) }}@endif
+                        @if($e['obra'])<div class="tempo-obra">{{ $e['obra'] }}</div>@endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        @if($tempo['cortados'] > 0)
+            <div style="font-size:10px; color:#64748b; margin-top:6px">Mostrando os {{ count($tempo['eventos']) }} acontecimentos mais recentes ({{ $tempo['cortados'] }} mais antigos ficaram de fora). Use o filtro de data para ver um período.</div>
+        @endif
+    @endif
 
     @if($tabela)
         <h2>{{ $qtdRotulo }}</h2>
