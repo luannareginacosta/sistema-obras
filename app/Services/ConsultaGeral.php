@@ -23,12 +23,12 @@ use Illuminate\Support\Collection;
 class ConsultaGeral
 {
     public const TIPOS = [
-        'obra'      => ['nome' => 'Obras',      'um' => 'Obra',      'dica' => 'Procure a obra pelo nome ou pela secretaria'],
-        'projeto'   => ['nome' => 'Projetos',   'um' => 'Projeto',   'dica' => 'Procure o projeto pelo nome'],
-        'convenio'  => ['nome' => 'Convênios',  'um' => 'Convênio',  'dica' => 'Procure pelo número, objeto ou por quem paga'],
-        'licitacao' => ['nome' => 'Licitações', 'um' => 'Licitação', 'dica' => 'Procure pelo número ou pelo objeto'],
-        'contrato'  => ['nome' => 'Contratos',  'um' => 'Contrato',  'dica' => 'Procure pelo número ou pela empresa'],
-        'medicao'   => ['nome' => 'Medições',   'um' => 'Medição',   'dica' => 'Procure pela obra ou pela competência'],
+        'obra'      => ['nome' => 'Obras',      'icone' => 'ri-building-2-line',     'cor' => 'primary', 'um' => 'Obra',      'dica' => 'Procure a obra pelo nome ou pela secretaria'],
+        'projeto'   => ['nome' => 'Projetos',   'icone' => 'ri-draft-line',          'cor' => 'warning', 'um' => 'Projeto',   'dica' => 'Procure o projeto pelo nome'],
+        'convenio'  => ['nome' => 'Convênios',  'icone' => 'ri-hand-coin-line',      'cor' => 'success', 'um' => 'Convênio',  'dica' => 'Procure pelo número, objeto ou por quem paga'],
+        'licitacao' => ['nome' => 'Licitações', 'icone' => 'ri-auction-line',        'cor' => 'info',    'um' => 'Licitação', 'dica' => 'Procure pelo número ou pelo objeto'],
+        'contrato'  => ['nome' => 'Contratos',  'icone' => 'ri-file-text-line',      'cor' => 'danger',  'um' => 'Contrato',  'dica' => 'Procure pelo número ou pela empresa'],
+        'medicao'   => ['nome' => 'Medições',   'icone' => 'ri-ruler-2-line',        'cor' => 'secondary', 'um' => 'Medição',   'dica' => 'Procure pela obra ou pela competência'],
     ];
 
     public const ETAPAS = ['Projeto', 'Dinheiro garantido', 'Licitação', 'Empresa contratada', 'Em obra', 'Concluída'];
@@ -100,6 +100,20 @@ class ConsultaGeral
                 $p->setCollection($p->getCollection()->map(fn (Medicao $m) => $this->linhaMedicao($m)));
                 return $p;
         }
+    }
+
+    /** Quantos itens de cada tipo existem na base (para os cards do topo). */
+    public function contagem(): array
+    {
+        $projetos = Obra::where('VProjeto', 'S')->count();
+        return [
+            'obra' => Obra::count() - $projetos,
+            'projeto' => $projetos,
+            'convenio' => Convenio::count(),
+            'licitacao' => Licitacao::count(),
+            'contrato' => Contrato::count(),
+            'medicao' => Medicao::count(),
+        ];
     }
 
     /* ===================== FICHA (um item e seus vinculos) ===================== */

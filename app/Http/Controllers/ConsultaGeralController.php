@@ -23,6 +23,7 @@ class ConsultaGeralController extends Controller
         $lista = $this->consulta->lista($tipo, $busca)->withQueryString();
 
         return view('consulta-geral.index', [
+            'contagem' => $this->consulta->contagem(),
             'tipos' => ConsultaGeral::TIPOS,
             'tipo' => $tipo,
             'busca' => $busca,

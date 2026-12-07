@@ -3,59 +3,114 @@
 
 @section('content')
 @include('consulta-geral._estilo')
-@php $i = $f['item']; @endphp
+@php
+    $i = $f['item'];
+    $tipoInfo = \App\Services\ConsultaGeral::TIPOS[$f['tipo']];
+    $iconesNumeros = ['ri-money-dollar-circle-line' => 'primary', 'ri-checkbox-circle-line' => 'success', 'ri-time-line' => 'warning'];
+@endphp
 
-<div class="cg">
-    <div class="cg-ficha-topo">
-        <a href="{{ route('consulta-geral.index', ['tipo' => $f['tipo']]) }}" class="cg-voltar">← Voltar para a lista</a>
-        <div style="display:flex; gap:8px; flex-wrap:wrap">
-            @if($i['cadastro'])
-                <a href="{{ $i['cadastro'] }}" class="cg-botao"><i class="ri-edit-line"></i>Abrir cadastro</a>
-            @endif
-            @if($f['temObras'])
-                <a href="{{ route('consulta-geral.relatorio', ['vinculo_tipo' => $f['tipo'], 'vinculo_id' => $i['id']]) }}" class="cg-botao" target="_blank"><i class="ri-printer-line"></i>Imprimir</a>
+<div class="main-content-container overflow-hidden">
+    {{-- CABEÇALHO E CAMINHO --}}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 mt-1">
+        <h3 class="mb-0 fw-bold">Consulta geral</h3>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb align-items-center mb-0 lh-1">
+                <li class="breadcrumb-item">
+                    <a href="{{ route('home') }}" class="d-flex align-items-center text-decoration-none">
+                        <i class="ri-home-8-line fs-15 text-primary me-1"></i>
+                        <span class="text-body fs-14 hover">Início</span>
+                    </a>
+                </li>
+                <li class="breadcrumb-item"><a href="{{ route('consulta-geral.index', ['tipo' => $f['tipo']]) }}" class="text-body fs-14 text-decoration-none">{{ $tipoInfo['nome'] }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page"><span class="text-secondary fs-14">{{ \Illuminate\Support\Str::limit($i['titulo'], 40) }}</span></li>
+            </ol>
+        </nav>
+    </div>
+
+    {{-- CARD PRINCIPAL: O ITEM ESCOLHIDO --}}
+    <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
+        <div class="card-body p-20">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div class="d-flex gap-3 align-items-start min-w-0">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-{{ $tipoInfo['cor'] }} bg-opacity-10" style="width:52px;height:52px;flex:0 0 52px;">
+                        <i class="{{ $tipoInfo['icone'] }} fs-24 text-{{ $tipoInfo['cor'] }}"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="fs-12 fw-bold text-uppercase text-secondary">{{ $f['tipoNome'] }}</div>
+                        <h4 class="fs-20 fw-bold text-dark my-1">{{ $i['titulo'] }}</h4>
+                        <div class="fs-14 text-secondary">
+                            <span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($i['situacao']) }}"></span>{{ $i['situacao'] }}
+                            @if($i['sub']) <span class="mx-1">·</span> {{ $i['sub'] }} @endif
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('consulta-geral.index', ['tipo' => $f['tipo']]) }}" class="btn btn-light border fw-medium d-flex align-items-center gap-1"><i class="ri-arrow-left-line"></i> Voltar</a>
+                    @if($i['cadastro'])
+                        <a href="{{ $i['cadastro'] }}" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1"><i class="ri-edit-line"></i> Abrir cadastro</a>
+                    @endif
+                    @if($f['temObras'])
+                        <a href="{{ route('consulta-geral.relatorio', ['vinculo_tipo' => $f['tipo'], 'vinculo_id' => $i['id']]) }}" target="_blank" class="btn btn-primary text-white fw-medium d-flex align-items-center gap-1"><i class="ri-printer-line"></i> Imprimir</a>
+                    @endif
+                </div>
+            </div>
+
+            @if($f['etapa'] !== null)
+                <div class="mt-4 pt-3 border-top">
+                    <div class="fs-12 fw-bold text-uppercase text-secondary mb-2">Em que pé está</div>
+                    <div class="cg-etapas">
+                        @foreach($etapas as $n => $nome)
+                            <div class="{{ $n < $f['etapa'] ? 'feita' : ($n === $f['etapa'] ? 'atual' : '') }}"><span class="b"></span>{{ $nome }}</div>
+                        @endforeach
+                    </div>
+                </div>
             @endif
         </div>
     </div>
 
-    <section class="cg-cabeca">
-        <div>
-            <small>{{ $f['tipoNome'] }} · <span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($i['situacao']) }}; margin-right:4px"></span>{{ $i['situacao'] }}</small>
-            <h2>{{ $i['titulo'] }}</h2>
-            @if($i['sub'])<p>{{ $i['sub'] }}</p>@endif
-        </div>
-
-        @if($f['etapa'] !== null)
-            <div class="cg-etapas" aria-label="Em que pé está">
-                @foreach($etapas as $n => $nome)
-                    <div class="{{ $n < $f['etapa'] ? 'feita' : ($n === $f['etapa'] ? 'atual' : '') }}"><span class="b"></span>{{ $nome }}</div>
-                @endforeach
-            </div>
-        @endif
-
-        <div class="cg-numeros">
-            @foreach($f['numeros'] as $n)
-                <div><span>{{ $n['rotulo'] }}</span><strong>{{ \App\Services\ConsultaGeral::dinheiro($n['valor']) }}</strong></div>
-            @endforeach
-        </div>
-    </section>
-
-    <section class="cg-historia">
-        @foreach($f['historia'] as $h)
-            <div>
-                <span class="pergunta">{{ $h['pergunta'] }}</span>
-                <div class="respostas">
-                    @forelse($h['itens'] as $x)
-                        <span>
-                            <a href="{{ route('consulta-geral.ficha', [$x['tipo'], $x['id']]) }}">{{ $x['titulo'] }}</a>
-                            <span class="cg-cinza" style="font-size:14px">· {{ $x['situacao'] }} · {{ \App\Services\ConsultaGeral::dinheiro($x['valor']) }}</span>
-                        </span>
-                    @empty
-                        <span class="falta">{{ $h['vazio'] }}</span>
-                    @endforelse
+    {{-- CARDS DE VALORES --}}
+    <div class="row g-3 mb-4">
+        @foreach($f['numeros'] as $k => $n)
+            @php $icone = array_keys($iconesNumeros)[$k]; $cor = $iconesNumeros[$icone]; @endphp
+            <div class="col-12 col-md-4">
+                <div class="card bg-white rounded-10 border border-white h-100 shadow-sm">
+                    <div class="card-body p-20 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-secondary fs-14 fw-medium text-uppercase">{{ $n['rotulo'] }}</div>
+                            <h2 class="fs-22 fw-bold my-1 text-dark">{{ \App\Services\ConsultaGeral::dinheiro($n['valor']) }}</h2>
+                        </div>
+                        <div class="rounded-circle d-flex align-items-center justify-content-center bg-{{ $cor }} bg-opacity-10" style="width:50px;height:50px;">
+                            <i class="{{ $icone }} fs-24 text-{{ $cor }}"></i>
+                        </div>
+                    </div>
                 </div>
             </div>
         @endforeach
-    </section>
+    </div>
+
+    {{-- VÍNCULOS --}}
+    <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
+        <div class="p-20 pb-2">
+            <h4 class="mb-0 fs-18 fw-bold text-dark">O que está ligado a este {{ mb_strtolower($f['tipoNome']) }}</h4>
+        </div>
+        <div class="ps-20 pe-20 pb-2">
+            @foreach($f['historia'] as $h)
+                <div class="cg-vinculo row g-2 py-3">
+                    <div class="col-md-4 col-lg-3 fs-13 fw-bold text-uppercase text-secondary">{{ $h['pergunta'] }}</div>
+                    <div class="col-md-8 col-lg-9">
+                        @forelse($h['itens'] as $x)
+                            <div class="d-flex flex-wrap align-items-center gap-2 {{ ! $loop->last ? 'mb-2' : '' }}">
+                                <a href="{{ route('consulta-geral.ficha', [$x['tipo'], $x['id']]) }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>
+                                <span class="fs-13 text-secondary"><span class="cg-ponto" style="background: {{ \App\Services\ConsultaGeral::cor($x['situacao']) }}"></span>{{ $x['situacao'] }}</span>
+                                <span class="fs-13 text-dark fw-medium ms-auto">{{ \App\Services\ConsultaGeral::dinheiro($x['valor']) }}</span>
+                            </div>
+                        @empty
+                            <span class="fs-14 text-secondary fst-italic">{{ $h['vazio'] }}</span>
+                        @endforelse
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
 </div>
 @endsection
