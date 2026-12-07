@@ -74,36 +74,11 @@
 <body>
 
 <div class="barra">
-    <a href="{{ $item ? route('consulta-geral.ficha', [$item['tipo'], $item['item']['id']]) : route('consulta-geral.index') }}" style="font-size:14px; font-weight:700; text-decoration:none">← Voltar para a Consulta geral</a>
-    <form method="GET" action="{{ route('consulta-geral.relatorio') }}">
-        @if($item)
-            <input type="hidden" name="vinculo_tipo" value="{{ $vTipo }}">
-            <input type="hidden" name="vinculo_id" value="{{ $vId }}">
-            <a href="{{ route('consulta-geral.relatorio') }}" class="btn btn-claro">Ver todas as obras</a>
-        @else
-            <select name="incluir" aria-label="O que entra">
-                <option value="obras" @selected($incluir === 'obras')>Só obras</option>
-                <option value="projetos" @selected($incluir === 'projetos')>Só projetos</option>
-                <option value="todos" @selected($incluir === 'todos')>Obras e projetos</option>
-            </select>
-        @endif
-        <select name="secretaria_id" aria-label="Secretaria">
-            <option value="">Todas as secretarias</option>
-            @foreach($secretarias as $s)
-                <option value="{{ $s->id }}" @selected($secretariaId === $s->id)>{{ $s->nome }}</option>
-            @endforeach
-        </select>
-        <select name="situacao" aria-label="Situação">
-            <option value="">Todas as situações</option>
-            @foreach($situacoes as $s)
-                <option value="{{ $s }}" @selected($situacao === $s)>{{ $s }}</option>
-            @endforeach
-        </select>
-        <label style="font-size:12px; color:#475569">Data início <input type="date" name="de" value="{{ $de }}" style="height:36px; border:1px solid #cfd8e6; border-radius:6px; padding:0 6px"></label>
-        <label style="font-size:12px; color:#475569">Data fim <input type="date" name="ate" value="{{ $ate }}" style="height:36px; border:1px solid #cfd8e6; border-radius:6px; padding:0 6px"></label>
-        <button type="submit" class="btn btn-claro">Atualizar</button>
+    <a href="{{ $voltar }}" style="font-size:14px; font-weight:700; text-decoration:none">← Voltar para a Consulta geral</a>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <span style="font-size:12px; color:#475569">Para mudar o que entra, use os filtros da Consulta geral.</span>
         <button type="button" class="btn btn-azul" onclick="window.print()">Imprimir / salvar PDF</button>
-    </form>
+    </div>
 </div>
 
 <main class="folha">

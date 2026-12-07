@@ -43,6 +43,49 @@ class ConsultaGeral
 
     public function lista(string $tipo, string $busca, array $f = [], int $porPagina = 25): LengthAwarePaginator
     {
+        $p = $this->consulta($tipo, $busca, $f)->paginate($porPagina);
+        $p->setCollection($p->getCollection()->map(fn ($m) => $this->linha($tipo, $m)));
+        return $p;
+    }
+
+    /** A linha (titulo, situacao, valor...) de qualquer item. */
+    public function linha(string $tipo, $m): array
+    {
+        return match ($tipo) {
+            'obra', 'projeto' => $this->linhaObra($m),
+            'convenio' => $this->linhaConvenio($m),
+            'licitacao' => $this->linhaLicitacao($m),
+            'contrato' => $this->linhaContrato($m),
+            default => $this->linhaMedicao($m),
+        };
+    }
+
+    /** Ids das obras ligadas aos itens que a consulta (tipo + busca + filtros) encontra. */
+    public function idsObrasDaConsulta(string $tipo, string $busca, array $f): array
+    {
+        $q = $this->consulta($tipo, $busca, $f)->reorder();
+        switch ($tipo) {
+            case 'obra':
+            case 'projeto':
+                return $q->pluck('id')->all();
+            case 'convenio':
+                return Obra::whereIn('convenio_id', $q->pluck('id'))->pluck('id')->all();
+            case 'licitacao':
+                return Obra::whereIn('licitacao_id', $q->pluck('id'))->pluck('id')->all();
+            case 'contrato':
+                $cts = $q->get(['id', 'obra_id', 'licitacao_id']);
+                return Obra::whereIn('id', $cts->pluck('obra_id')->filter())
+                    ->orWhereIn('licitacao_id', $cts->whereNull('obra_id')->pluck('licitacao_id')->filter())
+                    ->pluck('id')->all();
+            default:
+                $meds = $q->with('contrato:id,obra_id')->get(['id', 'obra_id', 'contrato_id']);
+                return $meds->map(fn ($m) => $m->obra_id ?: $m->contrato?->obra_id)->filter()->unique()->values()->all();
+        }
+    }
+
+    /** A consulta (com busca e filtros) de um tipo, ainda sem paginar. */
+    public function consulta(string $tipo, string $busca, array $f = [])
+    {
         $b = trim($busca);
         $f = array_filter($f, fn ($v) => $v !== null && $v !== '');
         $like = '%' . $b . '%';
@@ -62,9 +105,7 @@ class ConsultaGeral
                 if (isset($f['secretaria'])) $q->where('secretaria_id', $f['secretaria']);
                 if (isset($f['dinheiro'])) $f['dinheiro'] === 'com' ? $q->whereNotNull('convenio_id') : $q->whereNull('convenio_id');
                 $this->periodo($q, $tipo, $f);
-                $p = $q->orderBy('objeto')->paginate($porPagina);
-                $p->setCollection($p->getCollection()->map(fn (Obra $o) => $this->linhaObra($o)));
-                return $p;
+                return $q->orderBy('objeto');
 
             case 'convenio':
                 $q = Convenio::with('concedente');
@@ -76,9 +117,7 @@ class ConsultaGeral
                 if (isset($f['situacao'])) $q->where('situacao', $f['situacao']);
                 if (isset($f['concedente'])) $q->where('concedente_id', $f['concedente']);
                 $this->periodo($q, $tipo, $f);
-                $p = $q->orderByDesc('id')->paginate($porPagina);
-                $p->setCollection($p->getCollection()->map(fn (Convenio $c) => $this->linhaConvenio($c)));
-                return $p;
+                return $q->orderByDesc('id');
 
             case 'licitacao':
                 $q = Licitacao::query();
@@ -90,9 +129,7 @@ class ConsultaGeral
                 if (isset($f['situacao'])) $q->where(fn ($w) => $w->where('status', $f['situacao'])->orWhere(fn ($x) => $x->whereNull('status')->where('situacao', $f['situacao'])));
                 if (isset($f['modalidade'])) $q->where('modalidade', $f['modalidade']);
                 $this->periodo($q, $tipo, $f);
-                $p = $q->orderByDesc('id')->paginate($porPagina);
-                $p->setCollection($p->getCollection()->map(fn (Licitacao $l) => $this->linhaLicitacao($l)));
-                return $p;
+                return $q->orderByDesc('id');
 
             case 'contrato':
                 $q = Contrato::with(['empresaParticipante.agente', 'obra']);
@@ -103,9 +140,7 @@ class ConsultaGeral
                 }
                 if (isset($f['situacao'])) $q->where('status', $f['situacao']);
                 $this->periodo($q, $tipo, $f);
-                $p = $q->orderByDesc('id')->paginate($porPagina);
-                $p->setCollection($p->getCollection()->map(fn (Contrato $c) => $this->linhaContrato($c)));
-                return $p;
+                return $q->orderByDesc('id');
 
             case 'medicao':
             default:
@@ -118,9 +153,7 @@ class ConsultaGeral
                 if (($f['pagamento'] ?? '') === 'com') $q->whereHas('pagamentos');
                 if (($f['pagamento'] ?? '') === 'sem') $q->whereDoesntHave('pagamentos');
                 $this->periodo($q, $tipo, $f);
-                $p = $q->orderByDesc('id')->paginate($porPagina);
-                $p->setCollection($p->getCollection()->map(fn (Medicao $m) => $this->linhaMedicao($m)));
-                return $p;
+                return $q->orderByDesc('id');
         }
     }
 
@@ -364,22 +397,12 @@ class ConsultaGeral
 
     /* ===================== RELATORIO GERAL ===================== */
 
-    /** Obras do relatorio. $incluir: obras|projetos|todos. Se vier um item (tipo/id), so as obras ligadas a ele. */
-    public function obrasDoRelatorio(string $incluir, ?int $secretariaId, ?string $situacao, ?string $vTipo, ?int $vId, ?string $de = null, ?string $ate = null): Collection
+    /** Obras do relatorio: as obras (e projetos) com esses ids, com tudo o que precisa para imprimir. */
+    public function obrasDoRelatorio(array $ids): Collection
     {
         $q = Obra::with(['secretaria', 'tipoObra', 'fonteRecurso', 'convenio.concedente', 'licitacao',
-            'contratos.empresaParticipante.agente', 'medicoes.pagamentos']);
-
-        if ($vTipo && $vId) {
-            $ids = $this->idsObrasDoItem($vTipo, $vId);
-            $q->whereIn('id', $ids ?: [0]);
-        } else {
-            if ($incluir === 'projetos') $q->where('VProjeto', 'S');
-            if ($incluir === 'obras') $q->where(fn ($w) => $w->where('VProjeto', '!=', 'S')->orWhereNull('VProjeto'));
-        }
-        if ($secretariaId) $q->where('secretaria_id', $secretariaId);
-        $this->periodo($q, 'obra', ['de' => $de, 'ate' => $ate]);
-        if ($situacao) $q->where('situacao', $situacao);
+            'contratos.empresaParticipante.agente', 'medicoes.pagamentos'])
+            ->whereIn('id', $ids ?: [0]);
 
         $obras = $q->orderBy('objeto')->get();
 
@@ -425,7 +448,7 @@ class ConsultaGeral
         });
     }
 
-    private function idsObrasDoItem(string $tipo, int $id): array
+    public function idsObrasDoItem(string $tipo, int $id): array
     {
         $f = $this->ficha($tipo, $id);
         if (! $f) return [];

@@ -49,8 +49,8 @@
     <div class="card bg-white rounded-10 border border-white mb-4 shadow-sm">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 p-20 pb-0">
             <h4 class="mb-0 fs-18 fw-bold text-dark">{{ $tipos[$tipo]['nome'] }}</h4>
-            <a href="{{ route('consulta-geral.relatorio') }}" target="_blank" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1">
-                <i class="ri-printer-line"></i> Relatório geral
+            <a href="{{ route('consulta-geral.relatorio', array_filter(array_merge(['tipo' => $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== '')) }}" target="_blank" class="btn btn-outline-primary fw-medium d-flex align-items-center gap-1" title="Imprime as obras desta lista, com os filtros escolhidos">
+                <i class="ri-printer-line"></i> Relatório com estes filtros
             </a>
         </div>
 

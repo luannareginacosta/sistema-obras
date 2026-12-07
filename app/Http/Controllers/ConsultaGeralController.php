@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Municipio;
-use App\Models\Secretaria;
 use App\Services\ConsultaGeral;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -50,18 +49,26 @@ class ConsultaGeralController extends Controller
         ]);
     }
 
+    /**
+     * Relatorio geral: obedece os mesmos filtros da Consulta geral (tipo, busca, filtros e periodo).
+     * Vindo da ficha de um item (vinculo_tipo/vinculo_id): so as obras ligadas a ele.
+     */
     public function relatorio(Request $request)
     {
-        $incluir = in_array($request->input('incluir'), ['obras', 'projetos', 'todos']) ? $request->input('incluir') : 'obras';
-        $secretariaId = $request->integer('secretaria_id') ?: null;
-        $situacao = $request->input('situacao') ?: null;
-        $vTipo = array_key_exists($request->input('vinculo_tipo'), ConsultaGeral::TIPOS) ? $request->input('vinculo_tipo') : null;
+        $tipos = ConsultaGeral::TIPOS;
+        $vTipo = array_key_exists($request->input('vinculo_tipo'), $tipos) ? $request->input('vinculo_tipo') : null;
         $vId = $request->integer('vinculo_id') ?: null;
-        $de = $request->input('de') ?: null;
-        $ate = $request->input('ate') ?: null;
+        $tipo = array_key_exists($request->input('tipo'), $tipos) ? $request->input('tipo') : 'obra';
+        $busca = trim((string) $request->input('q', ''));
+        $opcoes = $this->consulta->filtros($tipo);
+        $filtros = [];
+        foreach (array_merge(array_keys($opcoes), ['de', 'ate']) as $campo) {
+            $filtros[$campo] = (string) $request->input($campo, '');
+        }
 
-        $obras = $this->consulta->obrasDoRelatorio($incluir, $secretariaId, $situacao, $vTipo, $vId, $de, $ate);
         $item = ($vTipo && $vId) ? $this->consulta->ficha($vTipo, $vId) : null;
+        $ids = $item ? $this->consulta->idsObrasDoItem($vTipo, $vId) : $this->consulta->idsObrasDaConsulta($tipo, $busca, $filtros);
+        $obras = $this->consulta->obrasDoRelatorio($ids);
 
         $porSituacao = $obras->groupBy('situacao')->map->count()->sortDesc();
         $resumo = [
@@ -72,32 +79,39 @@ class ConsultaGeralController extends Controller
             ['rotulo' => 'Falta pagar', 'valor' => ConsultaGeral::dinheiro((float) $obras->sum(fn ($o) => $o->falta ?? 0))],
         ];
 
-        $secretarias = Secretaria::orderBy('nome')->get(['id', 'nome']);
-        $situacoes = \App\Models\Obra::query()->whereNotNull('situacao')->distinct()->orderBy('situacao')->pluck('situacao');
+        // Texto dos filtros usados, para o cabecalho do relatorio
+        $usados = [];
+        foreach ($opcoes as $campo => [$rotulo, $valores]) {
+            if ($filtros[$campo] !== '') $usados[] = $rotulo . ': ' . ($valores[$filtros[$campo]] ?? $filtros[$campo]);
+        }
+        $data = fn ($d) => $d ? date('d/m/Y', strtotime($d)) : '…';
+        $periodo = ($filtros['de'] !== '' || $filtros['ate'] !== '') ? $data($filtros['de']) . ' a ' . $data($filtros['ate']) : 'Todo o período';
 
-        $parametros = [
-            'O que entra' => $item ? 'Ligadas a: ' . $item['item']['titulo'] : ['obras' => 'Só obras', 'projetos' => 'Só projetos', 'todos' => 'Obras e projetos'][$incluir],
-            'Secretaria' => $secretariaId ? ($secretarias->firstWhere('id', $secretariaId)?->nome ?? '—') : 'Todas',
-            'Situação' => $situacao ?: 'Todas',
-            'Período (início da obra)' => ($de || $ate) ? (($de ? date('d/m/Y', strtotime($de)) : '…') . ' a ' . ($ate ? date('d/m/Y', strtotime($ate)) : '…')) : 'Todo o período',
-            'Município' => session('cliente_nome') ?: (Municipio::first()?->nome ?? '—'),
+        $parametros = $item ? [
+            'O que entra' => 'Obras ligadas a: ' . $item['item']['titulo'],
+            'Tipo' => $item['tipoNome'],
+            'Filtros' => 'Nenhum',
+            'Período' => 'Todo o período',
+        ] : [
+            'O que entra' => $tipo === 'obra' || $tipo === 'projeto' ? $tipos[$tipo]['nome'] : 'Obras ligadas aos ' . mb_strtolower($tipos[$tipo]['nome']),
+            'Busca' => $busca !== '' ? $busca : 'Nenhuma',
+            'Filtros' => $usados ? implode(' · ', $usados) : 'Nenhum',
+            'Período (' . ['obra' => 'início da obra', 'projeto' => 'início', 'convenio' => 'vigência', 'licitacao' => 'abertura', 'contrato' => 'início do contrato', 'medicao' => 'início da medição'][$tipo] . ')' => $periodo,
         ];
+        $parametros['Município'] = session('cliente_nome') ?: (Municipio::first()?->nome ?? '—');
+
+        // Para o "Voltar": a mesma lista, com os mesmos filtros
+        $voltar = $item
+            ? route('consulta-geral.ficha', [$item['tipo'], $item['item']['id']])
+            : route('consulta-geral.index', array_filter(array_merge(['tipo' => $tipo, 'q' => $busca], $filtros), fn ($v) => $v !== ''));
 
         return view('consulta-geral.relatorio', [
             'obras' => $obras,
             'resumo' => $resumo,
             'porSituacao' => $porSituacao,
             'parametros' => $parametros,
-            'incluir' => $incluir,
-            'secretarias' => $secretarias,
-            'situacoes' => $situacoes,
-            'secretariaId' => $secretariaId,
-            'situacao' => $situacao,
-            'de' => $de,
-            'ate' => $ate,
-            'vTipo' => $vTipo,
-            'vId' => $vId,
             'item' => $item,
+            'voltar' => $voltar,
             'logo' => $this->logoMunicipio(),
             'codigo' => 'SGO-' . strtoupper(substr(hash('crc32b', 'consulta-geral|' . now()->format('YmdHi')), 0, 7)),
         ]);
