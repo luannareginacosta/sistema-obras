@@ -71,7 +71,8 @@ class ConsultaGeral
         foreach (array_keys(self::TIPOS) as $t) {
             $q = $this->consulta($t, $busca, $f)->reorder()->setEagerLoads([]);
             $tabela = $q->getModel()->getTable();
-            $todos = $todos->merge($q->get([$tabela . '.id', $tabela . '.' . self::DATA[$t] . ' as _data'])
+            $colData = $t === 'medicao' ? \Illuminate\Support\Facades\DB::raw('COALESCE(medicoes.data_fim, medicoes.data_inicio) as _data') : $tabela . '.' . self::DATA[$t] . ' as _data';
+            $todos = $todos->merge($q->get([$tabela . '.id', $colData])
                 ->map(fn ($r) => ['tipo' => $t, 'id' => $r->id, 'data' => $r->_data ? \Illuminate\Support\Carbon::parse($r->_data)->format('Y-m-d') : '']));
         }
         $todos = $todos->sortByDesc(fn ($x) => $x['data'] . sprintf('%010d', $x['id']))->values();
@@ -243,17 +244,18 @@ class ConsultaGeral
     }
 
     /** Quantos itens de cada tipo existem na base (para os cards do topo). */
-    public function contagem(): array
+    public function contagem(string $busca = '', array $f = [], ?string $tipoAtual = null): array
     {
-        $projetos = Obra::where('VProjeto', 'S')->count();
-        $c = [
-            'obra' => Obra::count() - $projetos,
-            'projeto' => $projetos,
-            'convenio' => Convenio::count(),
-            'licitacao' => Licitacao::count(),
-            'contrato' => Contrato::count(),
-            'medicao' => Medicao::count(),
-        ];
+        // Busca e periodo valem para todos os cards; os filtros proprios (situacao, secretaria...) so para o card aberto
+        $comum = array_intersect_key($f, ['de' => 1, 'ate' => 1]);
+        $c = [];
+        foreach (array_keys(self::TIPOS) as $t) {
+            try {
+                $c[$t] = $this->consulta($t, $busca, $t === $tipoAtual ? $f : $comum)->reorder()->setEagerLoads([])->count();
+            } catch (\Throwable $e) {
+                $c[$t] = 0;
+            }
+        }
         return ['tudo' => array_sum($c)] + $c;
     }
 
@@ -451,10 +453,11 @@ class ConsultaGeral
 
         // So datas reais (assinatura, abertura, pagamento, periodo...). Data de cadastro no sistema NAO conta.
         $pagamentos = ['medicao_pagamentos', ['data_pagamento'], []];
-        $medicoes = ['medicoes', ['data_inicio', 'data_fim'], ['pagamentos' => $pagamentos]];
+        $medicoes = ['medicoes', ['raw:COALESCE(medicoes.data_fim, medicoes.data_inicio)'], ['pagamentos' => $pagamentos]];
         $aditivos = ['contrato_aditivos', ['data_assinatura', 'data'], []];
         $contratos = ['contratos', ['data_inicio'], ['aditivos' => $aditivos, 'medicoes' => $medicoes]];
-        $obras = ['obras', ['data_inicio', 'data_fim'], ['medicoes' => $medicoes, 'contratos' => $contratos]];
+        // obra: inicio, e o fim so quando concluida (igual a linha do tempo)
+        $obras = ['obras', ['data_inicio', "raw:CASE WHEN obras.situacao LIKE '%onclu%' THEN obras.data_fim END"], ['medicoes' => $medicoes, 'contratos' => $contratos]];
 
         $arvore = match ($tipo) {
             'obra', 'projeto' => $obras,
@@ -474,7 +477,16 @@ class ConsultaGeral
     private function movimento($w, array $no, ?string $de, ?string $ate): void
     {
         [$tabela, $colunas, $filhos] = $no;
-        foreach ($this->colunasQueExistem($tabela, $colunas) as $c) {
+        foreach ($colunas as $c) {
+            if (str_starts_with($c, 'raw:')) {
+                $expr = substr($c, 4);
+                $w->orWhere(function ($x) use ($expr, $de, $ate) {
+                    if ($de) $x->whereRaw("DATE($expr) >= ?", [$de]);
+                    if ($ate) $x->whereRaw("DATE($expr) <= ?", [$ate]);
+                });
+                continue;
+            }
+            if (! $this->colunasQueExistem($tabela, [$c])) continue;
             $w->orWhere(function ($x) use ($tabela, $c, $de, $ate) {
                 if ($de) $x->whereDate("$tabela.$c", '>=', $de);
                 if ($ate) $x->whereDate("$tabela.$c", '<=', $ate);

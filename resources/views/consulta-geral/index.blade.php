@@ -34,7 +34,7 @@
     <div class="row g-3 mb-4">
         @foreach($cards as $chave => $t)
             <div class="col-6 col-md-3 col-xl">
-                <a href="{{ route('consulta-geral.index', ['tipo' => $chave]) }}"
+                <a href="{{ route('consulta-geral.index', array_filter(['tipo' => $chave, 'q' => $busca, 'de' => $filtros['de'] ?? '', 'ate' => $filtros['ate'] ?? ''], fn ($v) => $v !== '')) }}"
                    class="cg-tipo card bg-white rounded-10 border h-100 shadow-sm {{ $tipo === $chave ? 'ativo' : 'border-white' }}"
                    @if($tipo === $chave) aria-current="page" @endif>
                     <div class="card-body p-20 d-flex justify-content-between align-items-center gap-2">
