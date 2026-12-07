@@ -98,6 +98,12 @@
                             <span class="title">Mapa de Obras</span>
                         </a>
                     </li>
+                    <li class="menu-item {{ Route::is('consulta-geral.*') ? 'active' : '' }}">
+                        <a href="{{ route('consulta-geral.index') }}" class="menu-link">
+                            <span class="material-symbols-outlined menu-icon">account_tree</span>
+                            <span class="title">Consulta geral</span>
+                        </a>
+                    </li>
                     <li class="menu-item {{ Route::is('dashboard.index') ? 'active' : '' }}">
                         <a href="{{ route('dashboard.index') }}" class="menu-link">
                             <span class="material-symbols-outlined menu-icon">dashboard</span>

@@ -352,6 +352,13 @@ Route::middleware(['auth', 'check.municipio'])->group(function () {
     // Se decidires usar o carregamento de gráficos via JSON futuramente (como no exemplo anterior)
     Route::get('/dashboard/data', [DashboardController::class, 'data'])->name('dashboard.data');
     Route::get('/mapa-obras', [\App\Http\Controllers\MapaObrasController::class, 'index'])->name('obras.mapa');
+
+    // Consulta geral: tudo do sistema e os vinculos de cada item, mais o relatorio geral das obras
+    Route::get('/consulta-geral', [\App\Http\Controllers\ConsultaGeralController::class, 'index'])->name('consulta-geral.index');
+    Route::get('/consulta-geral/relatorio', [\App\Http\Controllers\ConsultaGeralController::class, 'relatorio'])->name('consulta-geral.relatorio');
+    Route::get('/consulta-geral/{tipo}/{id}', [\App\Http\Controllers\ConsultaGeralController::class, 'ficha'])
+        ->whereIn('tipo', ['obra', 'projeto', 'convenio', 'licitacao', 'contrato', 'medicao'])->whereNumber('id')
+        ->name('consulta-geral.ficha');
     Route::post('/agentes/ajax', [AgenteController::class, 'storeAjax'])->name('agentes.store.ajax');
     Route::delete('/obras/{obra}/desvincular-licitacao/{licitacao}', [ObrasController::class, 'desvincularLicitacao'])
         ->name('obras.desvincular-licitacao');
