@@ -389,10 +389,10 @@ class ConsultaGeral
             foreach ($cvsAd->unique('id') as $c) {
                 foreach ($c->aditivos()->get() as $ad) $aditivos->push($this->linhaAditivo($ad, 'convenio', $c));
             }
-            $historia[] = $this->pergunta('Aditivos', $aditivos->sortBy('data'), 'Nenhum aditivo');
+            $historia[] = $this->pergunta('Aditivos', $aditivos->sortBy('data'), 'Nenhum aditivo', true);
         }
         if ($tipo !== 'medicao') {
-            $historia[] = $this->pergunta('Medições e pagamentos', $medicoes->map(fn ($m) => $this->linhaMedicao($m)), 'Nenhuma medição ainda');
+            $historia[] = $this->pergunta('Medições e pagamentos', $medicoes->map(fn ($m) => $this->linhaMedicao($m))->sortBy('data'), 'Nenhuma medição ainda', true);
         }
 
         return [
@@ -509,9 +509,10 @@ class ConsultaGeral
         return array_values(array_intersect($colunas, $existentes));
     }
 
-    private function pergunta(string $pergunta, Collection $itens, string $vazio): array
+    /** $porData = true: o filtro de data da ficha vale para esta linha (aditivos, medicoes). Vinculos fixos (obra, convenio...) nunca somem. */
+    private function pergunta(string $pergunta, Collection $itens, string $vazio, bool $porData = false): array
     {
-        return ['pergunta' => $pergunta, 'itens' => $itens->values()->all(), 'vazio' => $vazio];
+        return ['pergunta' => $pergunta, 'itens' => $itens->values()->all(), 'vazio' => $vazio, 'porData' => $porData];
     }
 
     private function rotuloValor(string $tipo): string
@@ -1060,6 +1061,9 @@ class ConsultaGeral
             'situacao' => $situacao,
             'valor' => $valor,
             'data' => $this->dataRealMedicao($m)?->format('Y-m-d'),
+            'datas' => collect([$this->dataRealMedicao($m)?->format('Y-m-d')])
+                ->merge($m->pagamentos->map(fn ($p) => $p->data_pagamento ? \Illuminate\Support\Carbon::parse($p->data_pagamento)->format('Y-m-d') : null))
+                ->filter()->unique()->values()->all(),
             'cadastro' => $this->rota('medicoes.show', $m->id),
         ];
     }

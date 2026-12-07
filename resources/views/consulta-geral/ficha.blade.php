@@ -98,8 +98,8 @@
             <div class="ps-20 pe-20 pt-3">
                 <div class="alert alert-primary py-2 px-3 mb-0 fs-14 d-flex align-items-center gap-2">
                     <i class="ri-filter-3-line"></i>
-                    Mostrando só o que aconteceu de {{ ! empty($vem['de']) ? \Illuminate\Support\Carbon::parse($vem['de'])->format('d/m/Y') : 'o início' }}
-                    até {{ ! empty($vem['ate']) ? \Illuminate\Support\Carbon::parse($vem['ate'])->format('d/m/Y') : 'hoje' }}, como na lista. Para ver tudo, limpe as datas abaixo.
+                    Aditivos, medições e pagamentos filtrados de {{ ! empty($vem['de']) ? \Illuminate\Support\Carbon::parse($vem['de'])->format('d/m/Y') : 'o início' }}
+                    até {{ ! empty($vem['ate']) ? \Illuminate\Support\Carbon::parse($vem['ate'])->format('d/m/Y') : 'hoje' }}, como na lista (obra, convênio, licitação e empresa sempre aparecem). Para ver tudo, limpe as datas abaixo.
                 </div>
             </div>
         @endif
@@ -112,7 +112,7 @@
                     <div class="d-flex flex-wrap gap-2" role="group" aria-label="Mostrar">
                         <button type="button" class="btn btn-sm btn-primary text-white cg-filtro-grupo" data-grupo="">Tudo</button>
                         @foreach($f['historia'] as $g => $h)
-                            <button type="button" class="btn btn-sm btn-light border cg-filtro-grupo" data-grupo="{{ $g }}">{{ $h['pergunta'] }} <span class="badge bg-secondary bg-opacity-25 text-dark ms-1">{{ count($h['itens']) }}</span></button>
+                            <button type="button" class="btn btn-sm btn-light border cg-filtro-grupo" data-grupo="{{ $g }}">{{ $h['pergunta'] }} <span class="badge bg-secondary bg-opacity-25 text-dark ms-1 cg-qtd" data-grupo="{{ $g }}">{{ count($h['itens']) }}</span></button>
                         @endforeach
                     </div>
                 </div>
@@ -132,11 +132,11 @@
 
         <div class="p-20 pt-2">
             @foreach($f['historia'] as $g => $h)
-                <div class="cg-vinculo" data-grupo="{{ $g }}">
+                <div class="cg-vinculo" data-grupo="{{ $g }}" data-pordata="{{ $h['porData'] ? 1 : 0 }}">
                     <div class="cg-vinculo-pergunta">{{ $h['pergunta'] }}</div>
                     <div class="cg-vinculo-itens">
                         @forelse($h['itens'] as $x)
-                            <div class="cg-item" data-data="{{ $x['data'] }}">
+                            <div class="cg-item" data-datas="{{ implode(',', $x['datas'] ?? array_filter([$x['data']])) }}">
                                 <div class="min-w-0">
                                     @php $link = array_key_exists('url', $x) ? $x['url'] : route('consulta-geral.ficha', array_merge(['tipo' => $x['tipo'], 'id' => $x['id']], $vem)); @endphp
                                     @if($link)<a href="{{ $link }}" class="text-primary fw-bold fs-14 text-decoration-none">{{ $x['titulo'] }}</a>@else<strong class="fs-14">{{ $x['titulo'] }}</strong>@endif
@@ -164,17 +164,26 @@
     var grupo = '';
     var de = document.getElementById('cg-de'), ate = document.getElementById('cg-ate');
     function aplicar() {
+        var temData = de.value || ate.value;
         document.querySelectorAll('.cg-vinculo').forEach(function (bloco) {
             bloco.style.display = (grupo === '' || bloco.dataset.grupo === grupo) ? '' : 'none';
+            var porData = bloco.dataset.pordata === '1';
             var visiveis = 0, itens = bloco.querySelectorAll('.cg-item');
             itens.forEach(function (it) {
-                var d = it.dataset.data || '';
-                var ok = (!de.value || (d && d >= de.value)) && (!ate.value || (d && d <= ate.value));
+                // vinculos fixos (obra, convenio, licitacao, empresa) sempre aparecem;
+                // aditivos e medicoes aparecem se alguma data deles (medicao ou pagamento) cair no periodo
+                var ok = true;
+                if (porData && temData) {
+                    var datas = (it.dataset.datas || '').split(',').filter(Boolean);
+                    ok = datas.some(function (d) { return (!de.value || d >= de.value) && (!ate.value || d <= ate.value); });
+                }
                 it.style.display = ok ? '' : 'none';
                 if (ok) visiveis++;
             });
             var nada = bloco.querySelector('.cg-nada');
             if (nada) nada.style.display = (itens.length && !visiveis) ? '' : 'none';
+            var qtd = document.querySelector('.cg-qtd[data-grupo="' + bloco.dataset.grupo + '"]');
+            if (qtd) qtd.textContent = visiveis;
         });
     }
     document.querySelectorAll('.cg-filtro-grupo').forEach(function (b) {
